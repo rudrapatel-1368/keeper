@@ -124,7 +124,7 @@ export function fmtMin(m) {
 }
 export function fmtClock(ms) {
   const s = Math.max(0, Math.ceil(ms / 1000));
-  return `${pad(Math.floor(s / 60))}:${pad(s % 60)}`;
+  return `${pad(Math.floor(s / 3600))}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}`;
 }
 
 // ---- friends. Only these numbers ever leave your account

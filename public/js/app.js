@@ -130,7 +130,7 @@ function tick() {
   if ($('clock').dataset.v !== text) {
     $('clock').dataset.v = text;
     $('clock').replaceChildren(...[...text].map(x => h('span', { class: x === ':' && 'colon', 'aria-hidden': 'true' }, x)));
-    $('clock').setAttribute('aria-label', active ? `${Math.ceil((c.endOf(active, now) - now) / c.MIN)} minutes left` : `Next session: ${parseInt(text)} minutes`);
+    $('clock').setAttribute('aria-label', active ? `${Math.ceil((c.endOf(active, now) - now) / c.MIN)} minutes left` : `Next session: ${ladder(store.all('session'), now).minutes} minutes`);
   }
   $('mini').hidden = !active || ui.page === 'focus';
   if ($('mini').textContent !== text) $('mini').textContent = text;

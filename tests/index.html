@@ -70,7 +70,7 @@ t('finished plan is left out', late(at(12), [P('z', '')], [S(at(11), 15, { planI
 
 const h = c.driftHours([{ at: at(15) }, { at: at(15, 40) }, { at: at(1) }, { at: at(15, 0, 1) }], at(0, 0, 28));
 t('drifts by hour', h.filter(x => x.n), [{ hour: 15, n: 2 }, { hour: 1, n: 1 }]);
-t('formats', [c.fmtMin(45), c.fmtMin(60), c.fmtMin(75), c.fmtClock(900000), c.fmtClock(500), c.fmtClock(7200000)], ['45m', '1h', '1h 15m', '15:00', '00:01', '120:00']);
+t('formats', [c.fmtMin(45), c.fmtMin(60), c.fmtMin(75), c.fmtClock(900000), c.fmtClock(500), c.fmtClock(7200000)], ['45m', '1h', '1h 15m', '00:15:00', '00:00:01', '02:00:00']);
 const M = o => new Map(Object.entries(o)), T = '2026-12-29';
 t('shares 91 days only', Object.keys(c.sharedDays(M({ '2026-09-29': 5, '2026-09-30': 6, [T]: 7, '2026-12-30': 8 }), T)), ['2026-09-30', T]);
 t('odd friend data is dropped', [...c.readDays({ [T]: 20, x: 5, '2026-12-28': '<b>', '2026-12-27': -4, '2026-12-26': 9999 })], [[T, 20], ['2026-12-26', 1440]]);

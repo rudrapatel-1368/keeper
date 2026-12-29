@@ -152,6 +152,7 @@ main { padding: 3rem var(--gutter) 5rem; }
 .board .you { font-weight: 700; }
 .board .you .track i { background: var(--beam); }
 .board .total { text-align: right; white-space: nowrap; }
+@media (max-width: 365px) { .bar nav a { padding: 0 .35rem; font-size: .9rem; } }
 @media (max-width: 480px) { .board li { grid-template-columns: 1.1rem minmax(0, 7.5rem) 1fr max-content; gap: .6rem; } }
 .ask { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .8rem; padding: 1rem 1.15rem; margin-bottom: 1rem; background: var(--raise); border-radius: 4px; }
 #fAsked:not(:empty) { margin-bottom: 2.5rem; }
@@ -249,7 +250,7 @@ dialog .pair label { margin: 0; }
   .bar nav .lbl:has(+ .mini:not([hidden])) { position: absolute; clip-path: inset(50%); width: 1px; overflow: hidden; }
   .hero { height: max(540px, calc(100svh - var(--bar) - 5.5rem)); }
   .watch { left: var(--gutter); top: 6%; }
-  .clock { font-size: clamp(6.5rem, 38vw, 11rem); }
+  .clock { font-size: clamp(5rem, 30vw, 11rem); }
   .controls { left: var(--gutter); bottom: 2%; }
   .controls .row > * { flex: 1 1 auto; padding-inline: .8rem; }
   main { padding-top: 2rem; }
