@@ -1,0 +1,78 @@
+<!doctype html><meta charset="utf-8"><title>Tests</title>
+<body style="font:16px/1.5 system-ui;padding:2rem"><h1>Tracking rules</h1><ol id="o"></ol><p id="r"></p>
+<script type="module">
+import * as c from '../public/js/core.js';
+let bad = 0;
+const t = (name, got, want) => {
+  const ok = JSON.stringify(got) === JSON.stringify(want); if (!ok) bad++;
+  const li = document.createElement('li');
+  li.textContent = `${ok ? 'pass' : 'FAIL'}: ${name}${ok ? '' : ` got ${JSON.stringify(got)} want ${JSON.stringify(want)}`}`;
+  document.getElementById('o').append(li);
+};
+const at = (h, m = 0, d = 29) => new Date(2026, 11, d, h, m).getTime();
+let n = 0;
+const S = (start, minutes = 15, x = {}) => ({ id: 's' + n++, start, minutes, ...x });
+const seq = k => Array.from({ length: k }, (_, i) => S(at(9) + i * 20 * c.MIN));
+const L = s => { const { minutes, count } = c.ladder(s, at(23)); return [minutes, count]; };
+
+t('starts at 15', L([]), [15, 0]);
+t('two finished stays at 15', L(seq(2)), [15, 2]);
+t('three finished gives 20', L(seq(3)), [20, 0]);
+t('six finished gives 25', L(seq(6)), [25, 0]);
+const stop = S(at(12), 15, { stoppedAt: at(12, 5) });
+t('stopping clears the count', L([...seq(2), stop]), [15, 0]);
+t('stopping keeps the length', L([...seq(4), stop]), [20, 0]);
+t('after a stop three more are needed', L([...seq(2), stop, S(at(13)), S(at(14))]), [15, 2]);
+t('order of records does not matter', L([S(at(14)), stop, ...seq(3)]), [20, 1]);
+t('length tops out', L(Array.from({ length: 200 }, (_, i) => S(at(9) - i * 864e5)))[0], 120);
+t('running session does not count yet', c.ladder([S(at(10))], at(10, 14)).count, 0);
+t('counts when time is up', c.ladder([S(at(10))], at(10, 15)).count, 1);
+t('stop recorded after the end is ignored', c.statusOf(S(at(10), 15, { stoppedAt: at(10, 16) }), at(11)), 'done');
+t('active session', c.activeSession([S(at(8)), S(at(10))], at(10, 5)).start, at(10));
+
+const pz = S(at(10), 15, { pausedAt: at(10, 5) });
+t('paused stays paused', c.statusOf(pz, at(12)), 'paused');
+t('time left stands still', c.endOf(pz, at(12)) - at(12), 10 * c.MIN);
+t('paused session is still the active one', c.activeSession([pz], at(12)).id, pz.id);
+t('pausing keeps the count', L([...seq(2), S(at(12), 15, { pausedAt: at(12, 5) })]), [15, 2]);
+const rs = S(at(10), 15, { pausedAt: null, pausedMs: 30 * c.MIN });
+t('resumed session ends later', [c.statusOf(rs, at(10, 44)), c.statusOf(rs, at(10, 45))], ['running', 'done']);
+t('stopping while paused clears the count', L([...seq(2), S(at(12), 15, { pausedAt: at(12, 5), stoppedAt: at(13) })]), [15, 0]);
+
+t('1am belongs to yesterday', c.dayKey(at(1)), '2026-12-28');
+t('4am starts a new day', c.dayKey(at(4)), '2026-12-29');
+t('week starts Monday', c.weekKey('2027-01-03'), '2026-12-28');
+t('addDays crosses the year', c.addDays('2026-12-31', 1), '2027-01-01');
+t('00:30 bedtime is the next date', c.timeOn('2026-12-29', '00:30'), new Date(2026, 11, 30, 0, 30).getTime());
+
+const by = c.minutesByDay([S(at(9)), S(at(10), 20), S(at(9, 0, 28)), S(at(9, 0, 20)), stop], at(23));
+t('totals', c.totals(by, '2026-12-29'), { day: 35, week: 50, month: 65 });
+t('heat levels', [0, 5, 15, 30, 60, 90].map(m => c.heatLevel(m, 60)), [0, 1, 2, 3, 4, 4]);
+
+const P = (id, time, x = {}) => ({ id, time, day: '2026-12-29', made: n++, ...x });
+const late = (now, plans = [], sessions = [], st = {}) => c.lateStart({ now, plans, sessions, minutes: 15, settings: { ...c.DEFAULTS, ...st } });
+t('09:20 is not late', late(at(9, 20)).late, false);
+t('10:30 is late', late(at(10, 30)).late, true);
+t('an on-time first session keeps the day normal', late(at(14), [], [S(at(9, 5))]).late, false);
+t('a late first session keeps it late', late(at(14), [], [S(at(11))]).late, true);
+let r = late(at(10, 30), [P('a', '09:30'), P('b', '11:00'), P('c', ''), P('d', '22:50')]);
+t('only possible plans stay', r.possible.map(p => p.id), ['b', 'c']);
+t('missed plans are put away', r.gone.map(p => p.id), ['a', 'd']);
+r = late(at(22, 25), [P('a', ''), P('b', ''), P('c', '')]);
+t('only as many as fit', [r.possible.length, r.gone.length, r.reachable], [2, 1, 35]);
+t('nothing after day end', late(at(23, 30), [P('a', '')]).possible, []);
+t('finished plan is left out', late(at(12), [P('z', '')], [S(at(11), 15, { planId: 'z' })]).possible, []);
+
+const h = c.driftHours([{ at: at(15) }, { at: at(15, 40) }, { at: at(1) }, { at: at(15, 0, 1) }], at(0, 0, 28));
+t('drifts by hour', h.filter(x => x.n), [{ hour: 15, n: 2 }, { hour: 1, n: 1 }]);
+t('formats', [c.fmtMin(45), c.fmtMin(60), c.fmtMin(75), c.fmtClock(900000), c.fmtClock(500), c.fmtClock(7200000)], ['45m', '1h', '1h 15m', '15:00', '00:01', '120:00']);
+const M = o => new Map(Object.entries(o)), T = '2026-12-29';
+t('shares 91 days only', Object.keys(c.sharedDays(M({ '2026-09-29': 5, '2026-09-30': 6, [T]: 7, '2026-12-30': 8 }), T)), ['2026-09-30', T]);
+t('odd friend data is dropped', [...c.readDays({ [T]: 20, x: 5, '2026-12-28': '<b>', '2026-12-27': -4, '2026-12-26': 9999 })], [[T, 20], ['2026-12-26', 1440]]);
+t('streak with today', c.streak(M({ [T]: 5, '2026-12-28': 5, '2026-12-26': 5 }), T), 2);
+t('streak before today is done', c.streak(M({ '2026-12-28': 5, '2026-12-27': 5 }), T), 2);
+t('best streak', c.bestStreak(M({ '2026-12-20': 5, '2026-12-21': 5, '2026-12-22': 5, '2026-12-25': 5, [T]: 5 })), 3);
+t('no streak', c.streak(M({ '2026-12-26': 5 }), T), 0);
+t('ties share a place', c.rank([{ name: 'B', byDay: M({ [T]: 10 }) }, { name: 'C', byDay: M({ [T]: 5 }) }, { name: 'A', byDay: M({ [T]: 10 }) }], 'day', T).map(p => p.name + p.place), ['A1', 'B1', 'C3']);
+document.getElementById('r').textContent = bad ? `${bad} FAILED` : 'All passed';
+</script>

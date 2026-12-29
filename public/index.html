@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Keeper</title>
+<meta name="description" content="A daily focus tracker: short sessions that grow, one promise a day, and an honest record of drifting.">
+<meta name="theme-color" content="#101f38">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/192.png">
+<link rel="apple-touch-icon" href="icons/180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:ital,wght@0,400;0,600;0,700;1,400&family=Jersey+10&display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="bar">
+  <h1><a href="#focus">Keeper</a></h1>
+  <nav aria-label="Pages">
+    <a href="#focus"><span class="lbl">Focus</span><span class="mini num" id="mini" hidden></span></a>
+    <a href="#today">Today</a>
+    <a href="#goals">Goals</a>
+    <a href="#drifts">Drifts</a>
+    <a href="#friends">Friends<span class="badge" id="friendBadge" hidden></span></a>
+  </nav>
+  <div class="bar-end">
+    <button class="quiet" id="account" type="button"></button>
+    <button class="quiet" id="openSettings" type="button">Settings</button>
+    <a class="me" id="meLink" href="#profile"></a>
+  </div>
+</header>
+
+<section class="hero" data-page="focus" aria-label="Focus timer">
+  <canvas id="scene" aria-hidden="true"></canvas>
+  <div class="watch">
+    <div class="clock" id="clock" role="timer"></div>
+    <p class="now" id="now"></p>
+    <p class="rung" id="rung"></p>
+  </div>
+  <div class="controls">
+    <div class="row" id="mainControls"></div>
+    <p class="said" id="said" role="status"></p>
+  </div>
+</section>
+
+<main>
+<div class="page" data-page="focus">
+<div class="beside" id="beside">
+  <section class="history" aria-labelledby="hHistory">
+    <div class="head"><h2 id="hHistory">Study history</h2><div class="seg" id="range" role="group" aria-label="History range"></div></div>
+    <p class="readout" id="heatRead" aria-live="polite"></p>
+    <div class="heat-scroll" id="heat" tabindex="0" role="group" aria-label="Focus history by day"></div>
+    <div class="legend muted" id="legend"></div>
+    <p class="muted" id="steps"></p>
+  </section>
+  <section class="todo" aria-labelledby="hTodo">
+    <div class="head"><h2 id="hTodo">To-do today</h2><span class="muted" id="todoCount"></span></div>
+    <ul class="list" id="todo"></ul>
+    <p id="carry" hidden></p>
+    <a class="link" href="#goals">Edit list or plan tomorrow</a>
+  </section>
+</div>
+</div>
+
+<div class="page" data-page="today">
+  <div class="cols">
+    <section aria-labelledby="hToday">
+      <div class="head"><h2 id="hToday">Today</h2><span class="muted" id="date"></span></div>
+      <div id="late" hidden></div>
+      <div id="promiseToday"></div>
+      <h3>Planned sessions</h3>
+      <div class="seg" id="planDay" role="group" aria-label="Day to plan"></div>
+      <ul class="list" id="plans"></ul>
+      <form class="add" id="planForm">
+        <label class="grow"><span>Session</span><input name="title" required maxlength="120" autocomplete="off" placeholder="What will you work on?"></label>
+        <label><span>Time, optional</span><input name="time" type="time"></label>
+        <button type="submit">Add</button>
+      </form>
+    </section>
+
+    <section aria-labelledby="hTonight">
+      <h2 id="hTonight">Tomorrow’s promise</h2>
+      <p class="muted">One thing. Write it tonight, then mark it kept or broken tomorrow.</p>
+      <form class="add" id="promiseForm">
+        <label class="grow"><span id="promiseFor">Tomorrow I will</span><input name="text" maxlength="140" autocomplete="off" required></label>
+        <button type="submit">Save</button>
+      </form>
+      <div id="promiseLog"></div>
+
+
+    </section>
+  </div>
+</div>
+
+<div class="page" data-page="goals">
+  <div class="voyage" id="voyage" role="img"><canvas id="sea"></canvas><div id="seaTags" aria-hidden="true"></div></div>
+  <div class="thirds">
+    <section aria-labelledby="g-day">
+      <h2 id="g-day">Today</h2>
+      <p class="amount"><strong class="num" id="amt-day"></strong> <span id="of-day"></span></p>
+      <p class="muted" id="togo-day"></p>
+      <div class="head goalhead"><h3>To-do list</h3><span class="muted" id="count-day"></span></div>
+      <div class="seg" id="todoDay" role="group" aria-label="Which day’s list"></div>
+      <ul class="list" id="goals-day"></ul>
+      <form class="add" data-goal="day">
+        <label class="grow"><span id="todoLabel">Add for today</span><input name="text" required maxlength="140" autocomplete="off" placeholder="Finish one problem set"></label>
+        <button type="submit">Add</button>
+      </form>
+    </section>
+    <section aria-labelledby="g-week">
+      <h2 id="g-week">This week</h2>
+      <p class="amount"><strong class="num" id="amt-week"></strong> <span id="of-week"></span></p>
+      <p class="muted" id="togo-week"></p>
+      <div class="head goalhead"><h3>Goals</h3><span class="muted" id="count-week"></span></div>
+      <ul class="list" id="goals-week"></ul>
+      <form class="add" data-goal="week">
+        <label class="grow"><span>New goal</span><input name="text" required maxlength="140" autocomplete="off" placeholder="Revise two chapters"></label>
+        <button type="submit">Add</button>
+      </form>
+    </section>
+    <section aria-labelledby="g-month">
+      <h2 id="g-month">This month</h2>
+      <p class="amount"><strong class="num" id="amt-month"></strong> <span id="of-month"></span></p>
+      <p class="muted" id="togo-month"></p>
+      <div class="head goalhead"><h3>Goals</h3><span class="muted" id="count-month"></span></div>
+      <ul class="list" id="goals-month"></ul>
+      <form class="add" data-goal="month">
+        <label class="grow"><span>New goal</span><input name="text" required maxlength="140" autocomplete="off" placeholder="Complete the syllabus"></label>
+        <button type="submit">Add</button>
+      </form>
+    </section>
+  </div>
+  <button type="button" class="quiet" id="editTargets">Change your focus targets</button>
+</div>
+
+<div class="page" data-page="drifts">
+    <section class="drift" aria-labelledby="hDrift">
+      <h2 id="hDrift">When you drift</h2>
+      <p class="readout" id="driftRead" aria-live="polite"></p>
+      <div id="drifts"></div>
+    </section>
+</div>
+
+<div class="page" data-page="friends">
+  <section id="fSignin" class="narrow" hidden>
+    <h2>Compete with friends</h2>
+    <p class="muted">Sign in to add friends and see who focuses the most each week.</p>
+    <button type="button" class="primary" id="fSigninBtn">Sign in</button>
+  </section>
+
+  <section id="fJoin" class="narrow" hidden>
+    <h2>Compete with friends</h2>
+    <p>Friends you accept will see your name, your focus time each day, your daily target and your session length. Your promises, plans, goals and drifts stay private.</p>
+    <form class="add" id="joinForm">
+      <label class="grow"><span>Name your friends will see</span><input name="name" required maxlength="24" autocomplete="nickname"></label>
+      <button type="submit" class="primary">Join</button>
+    </form>
+    <p class="error" id="joinError" role="alert"></p>
+  </section>
+
+  <div id="fMain" hidden>
+    <p class="error" id="fProblem" role="alert"></p>
+    <div id="fAsked"></div>
+    <div class="cols">
+      <section aria-labelledby="hBoard">
+        <h2 id="hBoard">Leaderboard</h2>
+        <p class="headline" id="fHeadline"></p>
+        <div class="seg" id="fPeriod" role="group" aria-label="Leaderboard period"></div>
+        <ol class="board" id="fBoard"></ol>
+      </section>
+      <section aria-labelledby="hAdd">
+        <h2 id="hAdd">Add a friend</h2>
+        <p class="muted">Send them your code, or enter theirs. You both have to agree.</p>
+        <p class="code"><strong class="num" id="myCode"></strong><button type="button" id="copyCode">Copy your code</button></p>
+        <form class="add" id="addForm">
+          <label class="grow"><span>Friend’s code</span><input name="code" required maxlength="16" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
+          <button type="submit">Add friend</button>
+        </form>
+        <ul class="list" id="fWaiting"></ul>
+      </section>
+    </div>
+    <section class="after" id="fGridsHead" aria-labelledby="hGrids">
+      <h2 id="hGrids">Their past 3 months</h2>
+      <div class="grids" id="fGrids"></div>
+    </section>
+    <section class="after narrow" aria-labelledby="hShare">
+      <h2 id="hShare">What you share</h2>
+      <p class="muted">Friends see your name, focus time each day, daily target and session length. Nothing else.</p>
+      <form class="add" id="nameForm">
+        <label class="grow"><span>Your name</span><input name="name" required maxlength="24" autocomplete="nickname"></label>
+        <button type="submit">Save name</button>
+      </form>
+      <button type="button" class="quiet" id="leave">Stop sharing and leave</button>
+    </section>
+  </div>
+</div>
+
+<div class="page" data-page="profile">
+  <section class="who" aria-labelledby="pName">
+    <div id="pAvatar"></div>
+    <div>
+      <h2 id="pName"></h2>
+      <p class="muted" id="who"></p>
+    </div>
+  </section>
+  <dl class="stats" id="pStats"></dl>
+  <div class="cols">
+    <section aria-labelledby="hLook">
+      <h2 id="hLook">Your icon</h2>
+      <div class="picks" id="picks" role="group" aria-label="Choose your icon"></div>
+      <form class="add" id="userForm">
+        <label class="grow"><span>Username</span><input name="name" required maxlength="24" autocomplete="nickname"></label>
+        <button type="submit">Save</button>
+      </form>
+    </section>
+    <section aria-labelledby="hAccount">
+      <h2 id="hAccount">Account</h2>
+      <p class="muted" id="syncText"></p>
+      <div class="row" id="inRow"><button type="button" id="syncNow">Sync now</button><button type="button" id="signOut">Sign out</button></div>
+      <div class="row" id="outRow"><button type="button" class="primary" id="pSignin">Sign in or create account</button></div>
+    </section>
+  </div>
+</div>
+</main>
+
+<p class="toast" id="toast" role="status"></p>
+
+<dialog id="settings" aria-labelledby="hSettings">
+  <form id="settingsForm" method="dialog">
+    <h2 id="hSettings">Settings</h2>
+    <div class="pair">
+      <label><span>Day starts</span><input type="time" name="dayStart" required></label>
+      <label><span>Day ends</span><input type="time" name="dayEnd" required></label>
+    </div>
+    <p class="muted">Starting more than 30 minutes after your day starts switches on late-start mode.</p>
+    <div class="pair three">
+      <label><span>Daily target, minutes</span><input type="number" name="day" min="5" max="1200" required></label>
+      <label><span>Weekly, hours</span><input type="number" name="week" min="0.5" max="140" step="0.5" required></label>
+      <label><span>Monthly, hours</span><input type="number" name="month" min="0.5" max="600" step="0.5" required></label>
+    </div>
+    <p class="error" id="settingsError" role="alert"></p>
+    <div class="row"><button type="submit" class="primary">Save settings</button><button type="button" class="quiet" data-close>Cancel</button></div>
+  </form>
+</dialog>
+
+<dialog id="signin" aria-labelledby="hSign">
+  <div id="notSet" hidden>
+    <h2>Sync isn’t connected yet</h2>
+    <p>Everything is being saved in this browser only. To share it between your phone and laptop, follow the setup steps in README.md.</p>
+    <div class="row"><button type="button" class="primary" data-close>Close</button></div>
+  </div>
+  <form id="signForm" hidden>
+    <h2 id="hSign"></h2>
+    <p class="muted" id="signIntro"></p>
+    <label id="userField"><span>Username</span><input name="username" maxlength="24" autocomplete="nickname"></label>
+    <label><span>Email</span><input type="email" name="email" required autocomplete="email"></label>
+    <div class="field">
+      <label for="password"><span>Password</span></label>
+      <div class="secret"><input type="password" id="password" name="password" required minlength="6" autocomplete="current-password" autocapitalize="off" spellcheck="false"><button type="button" class="quiet" id="showPass" aria-controls="password" aria-label="Show password">Show</button></div>
+    </div>
+    <p class="error" id="signError" role="alert"></p>
+    <div class="row"><button type="submit" class="primary" id="signGo"></button><button type="button" class="quiet" data-close>Cancel</button></div>
+    <p class="swap"><span id="swapText"></span> <button type="button" class="quiet" id="swap"></button></p>
+  </form>
+</dialog>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
