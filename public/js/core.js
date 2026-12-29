@@ -2,6 +2,7 @@
 
 export const MIN = 60_000;
 export const LADDER = { start: 15, step: 5, every: 3, max: 120 };
+export const LENGTH = { min: 5, max: 180 }; // what you can set by hand
 export const DEFAULTS = { dayStart: '09:00', dayEnd: '23:00', day: 60, week: 300, month: 1200 };
 export const LATE_GRACE = 30; // minutes after dayStart before a day counts as a late start
 const ROLL = 4; // a "day" runs 4am to 4am, so writing at half past midnight still belongs to tonight
@@ -45,9 +46,11 @@ export const activeSession = (sessions, now) =>
   sessions.filter(s => ['running', 'paused'].includes(statusOf(s, now))).sort((a, b) => a.start - b.start)[0] || null;
 
 // Replays every session in order, so two devices always agree on the current rung.
-export function ladder(sessions, now) {
-  let minutes = LADDER.start, count = 0;
+// `set` is a length chosen by hand, { minutes, at }: sessions from then on grow from it.
+export function ladder(sessions, now, set) {
+  let minutes = LADDER.start, count = 0, todo = set;
   for (const s of [...sessions].sort((a, b) => a.start - b.start)) {
+    if (todo && s.start >= todo.at) { minutes = todo.minutes; todo = null; }
     const st = statusOf(s, now);
     if (st === 'stopped') count = 0;
     else if (st === 'done' && minutes < LADDER.max && ++count === LADDER.every) {
@@ -55,6 +58,7 @@ export function ladder(sessions, now) {
       minutes = Math.min(LADDER.max, minutes + LADDER.step);
     }
   }
+  if (todo) minutes = todo.minutes;
   return { minutes, count, left: LADDER.every - count, top: minutes >= LADDER.max };
 }
 

@@ -29,6 +29,7 @@ const scene = createScene($('scene'), $('clock'), document.querySelector('.watch
 const PAGES = ['focus', 'today', 'goals', 'drifts', 'friends', 'profile'];
 const voyage = createVoyage($('sea'), $('seaTags'));
 const ui = { page: 'focus', todoDay: 0, editGoal: null, planDay: 0, range: 13, confirmStop: false, fullDay: null, heatPick: null, hourPick: null };
+const ladder = (sessions, now) => c.ladder(sessions, now, store.get('length'));
 const settings = () => ({ ...c.DEFAULTS, ...store.get('settings') });
 const friends = createFriends({ h, button, say, settings, onPage: () => ui.page === 'friends' && !document.hidden, seg });
 let said = null;
@@ -66,7 +67,7 @@ function start(plan) {
   const now = Date.now(), sessions = store.all('session');
   if (c.activeSession(sessions, now)) return;
   try { audio ||= new AudioContext(); audio.resume(); } catch { /* sound is optional */ }
-  store.put('session', store.newId(), { start: now, minutes: c.ladder(sessions, now).minutes, title: plan?.title || '', planId: plan?.id || null, stoppedAt: null });
+  store.put('session', store.newId(), { start: now, minutes: ladder(sessions, now).minutes, title: plan?.title || '', planId: plan?.id || null, stoppedAt: null });
   said = null;
   location.hash = 'focus';
 }
@@ -97,6 +98,19 @@ function chime() {
   });
 }
 
+// ---- session length, set by hand
+const lengthNow = () => ladder(store.all('session'), Date.now()).minutes;
+function setLength(m) {
+  m = Math.min(c.LENGTH.max, Math.max(c.LENGTH.min, Math.round(m)));
+  if (m !== lengthNow()) store.put('length', 'length', { minutes: m, at: Date.now() });
+}
+$('less').onclick = () => setLength(Math.ceil(lengthNow() / 5) * 5 - 5);
+$('more').onclick = () => setLength(Math.floor(lengthNow() / 5) * 5 + 5);
+// Saves as you type, so pressing Start straight after uses the new number.
+$('mins').addEventListener('input', e => { const m = +e.target.value; if (m >= c.LENGTH.min && m <= c.LENGTH.max) setLength(m); });
+$('mins').addEventListener('change', e => { if (e.target.value) setLength(+e.target.value); e.target.value = lengthNow(); });
+$('mins').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
+
 // ---- timer: runs from timestamps, so a sleeping tab or a reload never loses time
 function tick() {
   const now = Date.now(), active = c.activeSession(store.all('session'), now);
@@ -105,14 +119,14 @@ function tick() {
     if (ended && c.statusOf(ended, now) === 'done') {
       ui.confirmStop = false;
       chime();
-      const l = c.ladder(store.all('session'), now);
+      const l = ladder(store.all('session'), now);
       say(l.minutes > ended.minutes ? `Finished. Your sessions are now ${l.minutes} minutes.` : `Finished. ${ended.minutes} minutes counted.`);
     }
     wasActive = active?.id || null;
     render();
   }
   wasActive = active?.id || null;
-  const text = c.fmtClock(active ? c.endOf(active, now) - now : c.ladder(store.all('session'), now).minutes * c.MIN);
+  const text = c.fmtClock(active ? c.endOf(active, now) - now : ladder(store.all('session'), now).minutes * c.MIN);
   if ($('clock').dataset.v !== text) {
     $('clock').dataset.v = text;
     $('clock').replaceChildren(...[...text].map(x => h('span', { class: x === ':' && 'colon', 'aria-hidden': 'true' }, x)));
@@ -133,7 +147,7 @@ function render() {
   const key = document.activeElement?.dataset?.k;
   const now = Date.now(), today = c.dayKey(now), set = settings();
   const sessions = store.all('session'), plans = store.all('plan'), drifts = store.all('drift');
-  const active = c.activeSession(sessions, now), l = c.ladder(sessions, now);
+  const active = c.activeSession(sessions, now), l = ladder(sessions, now);
   const byDay = c.minutesByDay(sessions, now), tot = c.totals(byDay, today);
   const late = c.lateStart({ sessions, plans, settings: set, now, minutes: l.minutes });
   const lateOn = late.late && ui.fullDay !== today;
@@ -143,7 +157,11 @@ function render() {
   document.documentElement.dataset.mode = mode;
   scene({ mode, minutes: active?.minutes || l.minutes, count: l.top ? 3 : l.count, drifts: drifts.filter(d => c.dayKey(d.at) === today).length });
   $('now').textContent = active ? (active.title || 'Focus session') + (active.pausedAt ? ', paused' : `, until ${time(c.endOf(active, now))}`) : 'Your next session';
-  $('rung').textContent = l.top ? 'You’ve reached the longest session.' : `Finish ${l.left} more in a row for ${l.minutes + c.LADDER.step} minutes.`;
+  $('rung').textContent = l.top ? `Sessions stop growing at ${c.LADDER.max} minutes.` : `Finish ${l.left} more in a row for ${l.minutes + c.LADDER.step} minutes.`;
+  $('length').hidden = !!active;
+  if (document.activeElement !== $('mins')) $('mins').value = l.minutes;
+  $('less').disabled = l.minutes <= c.LENGTH.min;
+  $('more').disabled = l.minutes >= c.LENGTH.max;
   $('mainControls').replaceChildren(...(!active
     ? [button('start', `Start ${l.minutes} minutes`, () => start(), { class: 'primary' }), button('drift', 'I drifted', drift)]
     : ui.confirmStop

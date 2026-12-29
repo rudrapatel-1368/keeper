@@ -19,7 +19,7 @@ export function createFriends({ h, button, seg, say, settings, onPage }) {
     const name = joined();
     if (!name || !signedIn()) return;
     const now = Date.now(), sessions = store.all('session'), today = c.dayKey(now);
-    const body = { p_name: name, p_minutes: c.ladder(sessions, now).minutes, p_target: settings().day, p_days: c.sharedDays(c.minutesByDay(sessions, now), today) };
+    const body = { p_name: name, p_minutes: c.ladder(sessions, now, store.get('length')).minutes, p_target: settings().day, p_days: c.sharedDays(c.minutesByDay(sessions, now), today) };
     const key = sync.user() + JSON.stringify(body);
     if (key === sent && !force) return;
     await sync.rpc('friend_save', body);

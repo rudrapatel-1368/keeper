@@ -39,6 +39,12 @@
     <p class="rung" id="rung"></p>
   </div>
   <div class="controls">
+    <div class="length" id="length" role="group" aria-label="Session length">
+      <button type="button" id="less" aria-label="5 minutes less">−</button>
+      <input type="number" id="mins" min="5" max="180" inputmode="numeric" aria-label="Session length in minutes">
+      <button type="button" id="more" aria-label="5 minutes more">+</button>
+      <span>minutes a session</span>
+    </div>
     <div class="row" id="mainControls"></div>
     <p class="said" id="said" role="status"></p>
   </div>

@@ -66,6 +66,13 @@ h1 { font: 400 2.2rem/1 'Jersey 10', monospace; }
 .controls button:not(.primary) { background: #0a1a2bd9; }
 .controls button:not(.primary):hover { background: var(--raise); }
 .controls .row { min-height: 54px; }
+.length { display: flex; align-items: center; gap: .4rem; margin-bottom: .9rem; }
+.length[hidden] { display: none; }
+.controls .length button { width: 46px; min-height: 46px; padding: 0; font-size: 1.5rem; line-height: 1; }
+.controls .length button:disabled { opacity: 1; color: #64798c; }
+.length input { width: 4.2rem; min-height: 46px; padding: 0; text-align: center; font-size: 1.25rem; appearance: textfield; -moz-appearance: textfield; }
+.length input::-webkit-inner-spin-button { appearance: none; margin: 0; }
+.length span { margin-left: .4rem; text-shadow: 0 0 4px var(--ground), 0 0 8px var(--ground); }
 .said { min-height: 3rem; padding-top: .5rem; }
 .said button { min-height: 32px; padding: 0 .5rem; font-size: 1rem; }
 

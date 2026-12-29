@@ -32,7 +32,7 @@ Then:
 
 ## The rules
 
-- Sessions start at 15 minutes. Every three finished in a row add 5, up to 120.
+- Sessions start at 15 minutes, or any length from 5 to 180 that you set above the Start button. Every three finished in a row add 5, up to 120.
 - Stopping early sets the count of three back to zero. The length stays. Stopped sessions add no focus time.
 - Pausing holds your time and keeps the count. Only stopping early resets it.
 - A day runs from 4am to 4am, so a promise written after midnight still counts as tonight's.

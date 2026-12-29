@@ -125,7 +125,7 @@ export function createScene(canvas, clock, text) {
       const far = Math.hypot(cx - lx, cy - ly), near = narrow ? far : face.l - lx;
       const cover = narrow ? (face.r - face.l) * .5 : (face.b - face.t) * .5 + 7;
       const spread = Math.max(.05, (cover - glassH * .8) / near);
-      const past = narrow ? far * 1.5 : face.r - lx, reach = past * 1.12 + Math.max(20, W - lx - past) * (.3 + .75 * (view.minutes - 15) / 105);
+      const past = narrow ? far * 1.5 : face.r - lx, reach = past * 1.12 + Math.max(20, W - lx - past) * (.3 + .75 * (Math.min(120, view.minutes) - 15) / 105);
       const bright = narrow ? ly - words.b : near; // past this it only needs to be a soft wash
       const inDome = (dx, y) => y <= roof && y >= roof - dome && Math.abs(dx) <= (glassW + 1) * Math.sqrt(1 - ((roof - y) / (dome + 1)) ** 2) + 1;
       for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
