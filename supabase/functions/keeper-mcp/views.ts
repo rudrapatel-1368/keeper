@@ -25,7 +25,7 @@ export const statusShape = z.object({
   session: sessionShape.nullable().describe('The running or paused session, if any'),
   waiting_sessions: z.array(sessionShape).describe('Sessions whose time ran out unseen. Each needs the person to say whether they finished it.'),
   next_session: z.object({
-    minutes: z.number(), finished_in_a_row: z.number().int(), more_to_grow: z.number().int().nullable().describe('Finished sessions still needed before the length grows by 5 minutes. null at the top.'),
+    minutes: z.number(), finished_in_a_row: z.number().int().describe('Finished sessions counted towards the next increase, 0 to 2. Stopping early puts it back to 0.'), more_to_grow: z.number().int().nullable().describe('Finished sessions still needed before the length grows by 5 minutes. null when the length no longer grows.'),
   }),
   totals: z.object({ day: totalShape, week: totalShape.describe('Monday to Sunday'), month: totalShape }),
   streak_days: z.number().int(),

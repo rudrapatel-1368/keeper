@@ -9,7 +9,18 @@ export type Tool = {
   input: z.ZodObject; output: z.ZodObject; needsZone: boolean;
   run(args: Record<string, unknown>, k: Keeper): Promise<Record<string, unknown>>;
 };
-const timeZone = z.string().max(64).optional().describe('IANA name such as Europe/London. Only needed if Keeper says it doesn’t know the time zone, or the person is somewhere else now.');
+// Plain messages for bad input, where a field has none of its own.
+const KINDS: Record<string, string> = { string: 'Send text.', number: 'Send a number.', int: 'Send a whole number.', boolean: 'Send true or false.', array: 'Send a list.', object: 'Send an object.' };
+z.config({
+  customError: issue => {
+    if (issue.code === 'invalid_type') return issue.input === undefined ? 'This is needed. ' + (KINDS[issue.expected] ?? '') : KINDS[issue.expected];
+    if (issue.code === 'too_small') return `Use ${issue.minimum} or more${issue.origin === 'string' ? ' characters' : ''}.`;
+    if (issue.code === 'too_big') return `Use ${issue.maximum} or less${issue.origin === 'string' ? ' characters' : ''}.`;
+    if (issue.code === 'invalid_value') return 'Use one of: ' + issue.values.join(', ') + '.';
+    if (issue.code === 'unrecognized_keys') return `This tool has no input called ${issue.keys.map(k => k.slice(0, 40)).slice(0, 5).join(', ')}.`;
+  },
+});
+const timeZone = z.string().max(64).optional().describe('IANA name such as Europe/London. Only needed if Keeper says it doesn’t know the time zone, or the person is somewhere else now. Used for this call only, not saved: opening the Keeper site saves it.');
 
 // needsZone: false is for tools that never ask what day it is.
 export function tool<I extends Shape, O extends Shape>(t: {
@@ -25,5 +36,5 @@ export const text = (max: number) => z.string().transform(s => s.replace(/[\u000
 export const recordId = z.string().min(1).max(64).regex(/^[\w-]+$/, 'Use an id exactly as another tool returned it.');
 export const newId = z.string().min(8).max(64).regex(/^[\w-]+$/, 'Use 8 to 64 letters, digits, - or _.').optional()
   .describe('A new random id, such as a UUID, that you choose. Send the same one if you have to repeat the call, so nothing is added twice.');
-export const dayKey = z.iso.date();
+export const dayKey = z.iso.date('Use a real date as YYYY-MM-DD.');
 export const friendsUpdated = z.enum(['updated', 'not_joined', 'failed']).describe('Whether the totals friends see were updated. failed: the change is saved, and friends see it next time Keeper is open.');

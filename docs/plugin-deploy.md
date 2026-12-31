@@ -127,7 +127,7 @@ In this order. No step touches anyone's sessions, to-dos, plans or goals.
 4. **Undo the merge:** on GitHub, use **Revert** on the merged pull request, or run `git revert -m 1` with the merge commit's id, and push. When reverting, raise `CACHE` in `public/sw.js` to a number higher than both versions, rather than back to the old one.
 5. **Remove the SQL,** only after step 1:
    ```sql
-   drop policy if exists "connected apps: current kinds only" on public.records;
+   drop policy if exists "connected apps: limits" on public.records;
    drop function if exists public.keeper_token_hook(jsonb);
    ```
    Skip the first line if any app token could still be valid, which means within an hour of step 2.

@@ -26,7 +26,7 @@ function target(k: Keeper, id: string | undefined) {
   const s = activeOf(k);
   if (s) return s.id;
   if (waiting(k).length) throw new ToolError('time_ran_out', 'No session is running or paused: its time has run out. Ask whether they finished it, then use resolve_session.');
-  throw new ToolError('no_session', 'No session is running or paused.');
+  throw new ToolError('no_session', 'No session is running or paused. If you just stopped one, that worked.');
 }
 const WRONG: Record<Status, string> = {
   running: 'That session is still running, so it hasn’t ended yet.',
@@ -108,21 +108,22 @@ export const timer: Tool[] = [
     description: 'Ends the running or paused session early, and it can’t be restarted. A stopped session adds no focus time, and the count of three finished sessions towards a longer length goes back to zero. A session whose time already ran out can’t be stopped.',
     hints: { destructive: true, idempotent: true }, input: { session_id: sessionId },
     output: {
-      session: sessionShape, count_reset: z.boolean().describe('True when this call put the count of three back to zero'),
+      session: sessionShape, count_reset: z.boolean().describe('True when this call took finished sessions off the count of three. False if there were none to lose.'),
       already_stopped: z.boolean().optional(), status: statusShape, friends_updated: published,
     },
     run: async ({ session_id }, k) => {
       const id = target(k, session_id);
-      let stopped = false;
+      let stopped = false, count_reset = false;
       await k.change('session', id, old => {
         const s = found(old), status = k.c.statusOf(s, k.now);
         stopped = status === 'running' || status === 'paused';
+        count_reset = stopped && k.ladder.count > 0;
         if (stopped) return { stoppedAt: k.now };
         if (status === 'stopped') return null;
         throw wrong(status, ' It can’t be stopped.');
       });
       const friends_updated = stopped ? await k.publish() : undefined;
-      return { session: view(k, id), count_reset: stopped, friends_updated, ...(!stopped && { already_stopped: true }), status: statusView(k) };
+      return { session: view(k, id), count_reset, friends_updated, ...(!stopped && { already_stopped: true }), status: statusView(k) };
     },
   }),
   tool({
@@ -175,7 +176,7 @@ export const timer: Tool[] = [
       let changed = false;
       await k.change('length', FIXED.length, () => {
         const s = activeOf(k);
-        if (s) throw new ToolError('session_active', `The length can’t change while a session is ${k.c.statusOf(s, k.now)}. Stop it first, or wait until it ends.`);
+        if (s) throw new ToolError('session_active', `The length can’t change while a session is ${k.c.statusOf(s, k.now)}. Change it after this session ends. Stopping it now would lose its time and the count towards a longer length.`);
         changed = k.ladder.minutes !== minutes;
         return changed ? { minutes, at: k.now } : null;
       }, true);

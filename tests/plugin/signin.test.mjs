@@ -234,6 +234,17 @@ describe('sign-in and access', { concurrency: true }, () => {
     assert.equal((await http('/auth/v1/user', { token: u.token })).json.email, u.email);
   });
 
+  test('an OAuth token can’t save an edit time that would break the site’s sync', async () => {
+    const u = await account('Far'), path = '/rest/v1/records?id=eq.far', body = t => ({ id: 'far', kind: 'goal', data: {}, updated_at: t });
+    ok(await http('/rest/v1/records', { token: u.token, body: body(1) }).then(r => ({ ...r, status: r.status === 201 ? 200 : r.status })));
+    for (const t of ['9223372036854775807', '4102444800000']) {
+      const r = await fetch(API + path, { method: 'PATCH', headers: { apikey: KEY, Authorization: 'Bearer ' + u.app, 'Content-Type': 'application/json' }, body: `{"updated_at":${t}}` });
+      assert.equal(r.status, 403, t);
+    }
+    assert.equal((await records(u, '&id=eq.far'))[0].updated_at, 1);
+    const fine = await http(path, { method: 'PATCH', token: u.app, body: { updated_at: Date.now() } });
+    assert.ok(fine.status < 300, fine.text);
+  });
   test('every tool: one account cannot read or change another’s things', async t => {
     const [a, b] = await Promise.all([account('Alice'), account('Bella')]);
     const mark = 'SECRETA-' + randomUUID().slice(0, 8), text = k => `${mark} ${k}`;

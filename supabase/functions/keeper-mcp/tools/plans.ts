@@ -14,8 +14,8 @@ const lateShape = z.object({
   is_late: z.boolean().describe('True when today’s first session began, or none has yet and it is now, more than 30 minutes after the day starts in settings. Only then does the site put away plans that no longer fit.'),
   minutes_left_today: z.number().int().describe('Minutes until the day ends in settings, counted from now or from the end of the running or paused session'),
   reachable_minutes: z.number().describe('How much focus time today can still reach, counting what is done, the running session and the time left, capped at the daily target.'),
-  plan_ids_that_fit: z.array(z.string()).describe('Unfinished plans that still fit before the day ends, at the next session length. Set times come first and can be at most 10 minutes past.'),
-  plan_ids_that_no_longer_fit: z.array(z.string()).describe('The other unfinished plans. If is_late is true, the site hides these and offers to move them to tomorrow. If false, the site still shows them all, so don’t call them missed or dropped. A plan in neither list is done or is being worked on now.'),
+  plan_ids_that_fit: z.array(z.string()).describe('Unfinished plans that still fit before the day ends, at the next session length. Set times come first. A plan whose time is more than 10 minutes past is not here, even if there is time left.'),
+  plan_ids_that_no_longer_fit: z.array(z.string()).describe('The other unfinished plans. For one whose time has only passed, offer a new time today before moving or removing it. If is_late is true, the site hides these and offers to move them to tomorrow. If false, the site still shows them all, so don’t call them missed or dropped. A plan in neither list is done or is being worked on now.'),
 });
 function lateView(k: Keeper): z.infer<typeof lateShape> {
   const l = k.c.lateStart({ sessions: k.sessions, plans: k.plans, settings: k.settings, now: k.now, minutes: k.ladder.minutes });
@@ -26,7 +26,7 @@ function lateView(k: Keeper): z.infer<typeof lateShape> {
 export const plans: Tool[] = [
   tool({
     name: 'list_plans', title: 'List planned sessions',
-    description: 'Shows the sessions planned for a day, in the site’s order. For today it also says whether the person is starting late and which plans still fit before the day ends.',
+    description: 'Shows the sessions planned for a day, in the site’s order. For today it also says whether the person is starting late and which plans still fit before the day ends. Plans can only be made for today and tomorrow.',
     hints: { readOnly: true },
     input: { date: dayKey.optional().describe('A Keeper day, YYYY-MM-DD. Default today.') },
     output: {
@@ -53,7 +53,7 @@ export const plans: Tool[] = [
       time: clock.optional().describe('HH:MM on a 24-hour clock'),
       id: newId,
     },
-    output: { plan: planShape, created: z.boolean().describe('False if something with this id was already there'), time_has_passed: z.boolean().describe('True if the plan has a time and it is already past') },
+    output: { plan: planShape, created: z.boolean().describe('False if this id was used before. Then nothing changed, and this is what was already there.'), time_has_passed: z.boolean().describe('True if the plan has a time and it is already past') },
     run: async (args, k) => {
       const { item, created } = await k.create<Plan>('plan', args.id, { title: args.title, time: args.time || '', day: keyFor(k, args.day || 'today'), done: false, made: k.now });
       return { plan: planView(k, item), created, time_has_passed: !!item.time && k.c.timeOn(item.day, item.time) < k.now };
@@ -76,9 +76,11 @@ export const plans: Tool[] = [
       await k.change('plan', args.plan_id, p => {
         const old = p as unknown as Plan | null;
         if (!old) throw new ToolError('not_found', 'There is no planned session with that id. It may have been removed. List the plans again to get current ids.');
+        const on = args.day && keyFor(k, args.day);
         const bySession = k.c.planDone({ ...old, done: false }, k.sessions, k.now);
         if (args.done === false && bySession) throw new ToolError('done_by_session', 'A finished session completed this plan, so it can’t be unticked. The only way is to remove that session.');
-        const time = args.time === null ? '' : args.time, on = args.day && keyFor(k, args.day);
+        if (on && on !== old.day && bySession) throw new ToolError('plan_done', 'A finished session already completed that plan, so it can’t move to another day. Add a new plan instead.');
+        const time = args.time === null ? '' : args.time;
         const patch = {
           ...(args.title !== undefined && args.title !== old.title && { title: args.title }),
           ...(time !== undefined && time !== (old.time || '') && { time }),

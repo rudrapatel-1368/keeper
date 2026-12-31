@@ -151,7 +151,7 @@ describe('site and consent page', { concurrency: 8 }, () => {
         const { page, seen } = await open(t, { width });
         const problems = [], look = async where => { const l = await layout(page, `${where} ${width}px`); problems.push(...l.wide, ...l.short); };
         const who = await newUser('Narrow' + width);
-        const long = (await register(CALLBACK, 'A very long app name ' + 'z'.repeat(120))).json.client_id;
+        const long = (await register(CALLBACK, 'A very long app name ' + 'z'.repeat(900))).json.client_id;
         const a = await authorize({ clientId: long });
         await page.goto(a.page);
         await page.locator('#signForm').waitFor();
@@ -161,6 +161,7 @@ describe('site and consent page', { concurrency: 8 }, () => {
         await page.click('#signGo');
         await consentReady(page);
         await look('question');
+        assert.ok((await page.locator('#deny').boundingBox()).y < 1100, 'a long name pushed the buttons away');
         const unknown = await authorize({ redirect: 'https://evil.example/cb', clientId: (await register('https://evil.example/cb')).json.client_id });
         await page.goto(unknown.page);
         await consentReady(page);

@@ -368,7 +368,7 @@ async function loadApps() {
   try { list = await sync.grants() || []; }
   catch (e) { if (e.status !== 404) problem = 'Couldn’t load your connected apps.'; }
   if (n !== asked || sync.user() !== who) return;
-  apps = list; appsProblem = problem;
+  apps = list.map(g => ({ ...g, client: { ...g.client, name: [...g.client.name].slice(0, 60).join('') } })); appsProblem = problem;
   renderApps();
 }
 function renderApps() {

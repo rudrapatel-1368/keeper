@@ -21,7 +21,7 @@ Do this before planning, because they change today's total and the session lengt
 ## 3. Work out what fits
 
 - Count the time left until their day ends. For tomorrow, use the whole day.
-- For today, listing plans also shows what still fits and what no longer does. Trust that over your own sums.
+- For today, listing plans also shows what still fits and what no longer does. Trust that over your own sums. A plan can be out only because its time has passed: if there is still time left today, offer a new time.
 - Each plan takes one session of the current length. Length may grow as they finish sessions.
 - A session already running or paused takes its own slot.
 - Aim at the daily target, not at filling every gap. Leave room for breaks.
@@ -31,7 +31,7 @@ Do this before planning, because they change today's total and the session lengt
 
 Offer a short plan: a few sessions in order, with times only if they help or the person gave them. Show any to-dos to add as well. Include what already exists, so nothing gets added twice.
 
-Ask about leftovers: bring each unfinished to-do over, or drop it. For plans that no longer fit today, suggest moving them to tomorrow or removing them.
+Ask about leftovers: bring each unfinished to-do over, or drop it. For plans that no longer fit today even at a new time, suggest moving them to tomorrow or removing them.
 
 Change nothing until they say yes.
 

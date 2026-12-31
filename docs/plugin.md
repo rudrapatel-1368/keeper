@@ -26,7 +26,7 @@ Lets people with a Keeper account use Keeper by talking to Claude, in the Claude
 | `…/core.gen.js` | Copy of `core.js`. Never edit it: run `node tools/build-core.mjs` |
 | `…/tools/*.ts` | The tools |
 | `public/connect.html`, `public/js/connect.js` | The page where a person allows or denies an app |
-| `supabase/plugin.sql` | The token hook, and a rule that hides old record kinds from connected apps |
+| `supabase/plugin.sql` | The token hook, and a rule that limits what connected apps can reach and save |
 | `plugin/`, `.claude-plugin/marketplace.json` | The plugin and its listing |
 | `tests/plugin/` | Tests, and the local stack they run on |
 

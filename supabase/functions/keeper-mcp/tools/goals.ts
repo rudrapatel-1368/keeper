@@ -13,7 +13,7 @@ const keyFor = (k: Keeper, d: 'today' | 'tomorrow') => d === 'today' ? k.today :
 export const goals: Tool[] = [
   tool({
     name: 'list_goals', title: 'List to-dos and goals',
-    description: 'Shows the to-dos for a day and the day after, the goals for that week and month, and to-dos left unfinished the day before. A to-do is an item with period "day". Set period to get only one kind.',
+    description: 'Shows the to-dos for a day and the day after, the goals for that week and month, and to-dos left unfinished the day before that date. A to-do is an item with period "day". Set period to get only one kind.',
     hints: { readOnly: true },
     input: {
       period: period.optional().describe('Only this kind. day means to-dos. Left out: everything.'),
@@ -25,14 +25,14 @@ export const goals: Tool[] = [
       next_day: z.array(goalShape).optional().describe('To-dos for the day after date. Left out if period is week or month.'),
       week: z.array(goalShape).optional().describe('Goals for the week containing date. Left out if period is day or month.'),
       month: z.array(goalShape).optional().describe('Goals for the month containing date. Left out if period is day or week.'),
-      unfinished_yesterday: z.array(goalShape).optional().describe('To-dos from the day before date that aren’t done. Left out if period is week or month.'),
+      unfinished_day_before: z.array(goalShape).optional().describe('To-dos from the day before date that aren’t done. Older ones aren’t listed: pass an earlier date to find them. Left out if period is week or month.'),
     },
     run: async (args, k) => {
       const date = args.date || k.today, all = k.goals, want = (p: Goal['period']) => !args.period || args.period === p;
       const of = (p: Goal['period'], key: string) => all.filter(g => g.period === p && g.key === key).map(goalView);
       return {
         date, today: k.today,
-        ...(want('day') && { day: of('day', date), next_day: of('day', k.c.addDays(date, 1)), unfinished_yesterday: of('day', k.c.addDays(date, -1)).filter(g => !g.done) }),
+        ...(want('day') && { day: of('day', date), next_day: of('day', k.c.addDays(date, 1)), unfinished_day_before: of('day', k.c.addDays(date, -1)).filter(g => !g.done) }),
         ...(want('week') && { week: of('week', k.c.periodKey('week', date)) }),
         ...(want('month') && { month: of('month', k.c.periodKey('month', date)) }),
       };
@@ -48,7 +48,7 @@ export const goals: Tool[] = [
       day: day.optional().describe('Only for to-dos (period day). Default today.'),
       id: newId,
     },
-    output: { goal: goalShape, created: z.boolean().describe('False if something with this id was already there') },
+    output: { goal: goalShape, created: z.boolean().describe('False if this id was used before. Then nothing changed, and this is what was already there.') },
     run: async (args, k) => {
       if (args.day && args.period !== 'day') throw new ToolError('day_only_for_todos', 'day is only for to-dos. Leave it out, or set period to day.');
       const key = k.c.periodKey(args.period, keyFor(k, args.day || 'today'));
@@ -74,7 +74,7 @@ export const goals: Tool[] = [
         if (!old) throw new ToolError('not_found', 'There is no to-do or goal with that id. It may have been removed. List the items again to get current ids.');
         if (args.day && old.period !== 'day') throw new ToolError('day_only_for_todos', 'Only a to-do can be moved to a day. This is a week or month goal, so leave day out.');
         const key = args.day ? keyFor(k, args.day) : old.key;
-        if (args.done && old.period === 'day' && key > k.today) throw new ToolError('not_yet', 'A to-do for a later day can’t be ticked yet. Tick it on the day, or move it to today.');
+        if ((args.done ?? (args.day && old.done)) && old.period === 'day' && key > k.today) throw new ToolError('not_yet', 'A to-do for a later day can’t be ticked yet. Untick it, tick it on the day, or move it to today.');
         const patch = {
           ...(args.text !== undefined && args.text !== old.text && { text: args.text }),
           ...(args.done !== undefined && args.done !== !!old.done && { done: args.done }),

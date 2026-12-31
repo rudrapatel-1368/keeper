@@ -15,8 +15,10 @@ grant usage on schema public to supabase_auth_admin;
 grant execute on function public.keeper_token_hook(jsonb) to supabase_auth_admin;
 
 -- Connected apps reach only the kinds of record Keeper uses today, not the old promise and drift ones.
--- The site's own tokens have no client_id, so nothing changes for them.
-drop policy if exists "connected apps: current kinds only" on public.records;
-create policy "connected apps: current kinds only" on public.records as restrictive for all to authenticated
+-- They also can't save an edit time past the year 2100: one near the largest number a row can hold would make every later
+-- sync of that record fail. The site's own tokens have no client_id, so nothing changes for them.
+drop policy if exists "connected apps: limits" on public.records;
+create policy "connected apps: limits" on public.records as restrictive for all to authenticated
   using ((select auth.jwt() ->> 'client_id') is null or kind in ('session', 'goal', 'plan', 'settings', 'length', 'profile'))
-  with check ((select auth.jwt() ->> 'client_id') is null or kind in ('session', 'goal', 'plan', 'settings', 'length', 'profile'));
+  with check ((select auth.jwt() ->> 'client_id') is null
+    or (kind in ('session', 'goal', 'plan', 'settings', 'length', 'profile') and updated_at < 4102444800000));

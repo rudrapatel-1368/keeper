@@ -195,7 +195,7 @@ describe('tools', { concurrency: 10 }, () => {
     assert.ok(resumed.pausedMs > 0 && resumed.pausedMs < 30_000, 'pausedMs ' + resumed.pausedMs);
     assert.deepEqual(resumed, { ...row.data, pausedAt: null, pausedMs: resumed.pausedMs });
     const s = await ok(u, 'stop_session');
-    assert.deepEqual([s.session.status, s.count_reset, s.friends_updated, s.status.session], ['stopped', true, 'not_joined', null]);
+    assert.deepEqual([s.session.status, s.count_reset, s.friends_updated, s.status.session], ['stopped', false, 'not_joined', null]);
     const stopped = await data(u, id);
     near(stopped.stoppedAt, since);
     assert.deepEqual(stopped, { ...resumed, stoppedAt: stopped.stoppedAt });
@@ -315,7 +315,7 @@ describe('tools', { concurrency: 10 }, () => {
     assert.deepEqual([l.date, l.today], [t, t]);
     assert.deepEqual(l.day.map(g => g.id), [ids.day]); assert.deepEqual(l.next_day.map(g => g.id), [tm.goal.id]);
     assert.deepEqual(l.week.map(g => g.id), [ids.week]); assert.deepEqual(l.month.map(g => g.id), [ids.month]);
-    assert.deepEqual(l.unfinished_yesterday.map(g => g.id), [y]);
+    assert.deepEqual(l.unfinished_day_before.map(g => g.id), [y]);
     const w = await ok(u, 'list_goals', { period: 'week' });
     assert.deepEqual(Object.keys(w).sort(), ['date', 'today', 'week']);
     assert.deepEqual((await ok(u, 'list_goals', { date: plus(t, -1), period: 'day' })).day.map(g => g.id).sort(), [y, yd].sort());
@@ -561,15 +561,35 @@ describe('tools', { concurrency: 10 }, () => {
       assert.deepEqual(await data(u, 'me'), { name, avatar: icon });
     }
   });
+  test('a done item can’t be moved to tomorrow', async () => {
+    const u = await ready('Done'), plan = uid(), goal = uid();
+    await ok(u, 'add_plan', { title: 'A', id: plan }); await session(u, uid(), { start: Date.now() - 60 * MIN, planId: plan, counted: true });
+    await no(u, 'update_plan', { plan_id: plan, day: 'tomorrow' }, /already completed/);
+    await ok(u, 'add_goal', { text: 'B', period: 'day', id: goal }); await ok(u, 'update_goal', { goal_id: goal, done: true });
+    await no(u, 'update_goal', { goal_id: goal, day: 'tomorrow' }, /later day/);
+    await ok(u, 'update_goal', { goal_id: goal, day: 'tomorrow', done: false });
+  });
+  test('bad input gets a plain message', async () => {
+    const u = await ready('Plain');
+    await no(u, 'set_session_length', { minutes: 7.5 }, /whole number/);
+    await no(u, 'set_session_length', { minutes: 4 }, /Use 5 or more/);
+    await no(u, 'set_session_length', { minutes: 'ten' }, /Send a number/);
+    await no(u, 'add_goal', { period: 'day' }, /needed/);
+    await no(u, 'add_goal', { text: 'x', period: 'year' }, /Use one of: day, week, month/);
+    await no(u, 'list_goals', { date: '2026-02-30' }, /YYYY-MM-DD/);
+    await no(u, 'remove_friend', { person_id: 'x' }, /list_friend_requests/);
+    await no(u, 'get_status', { colour: 1 }, /no input called colour/);
+  });
   test('4a: parallel timer calls are applied once', async () => {
     const u = await ready('ParTimer'), id = uid(), w = uid(), start = Date.now() - 5 * MIN;
+    await session(u, uid(), { start: Date.now() - 60 * MIN, counted: true });
     await session(u, id, { start, pausedAt: Date.now() - MIN });
     const r = await Promise.all([1, 2, 3].map(() => ok(u, 'resume_session', { session_id: id })));
     assert.equal(r.filter(x => x.changed).length, 1);
     const d = await data(u, id);
     assert.ok(d.pausedMs >= MIN && d.pausedMs < 2 * MIN, 'paused time counted ' + d.pausedMs);
     const s = await Promise.all([1, 2, 3].map(() => ok(u, 'stop_session', { session_id: id })));
-    assert.equal(s.filter(x => x.count_reset).length, 1);
+    assert.equal(s.filter(x => x.count_reset).length, 1); // one had finished before
     await session(u, w, { start: Date.now() - 100 * MIN });
     await Promise.all([1, 2, 3].map(() => ok(u, 'resolve_session', { session_id: w, finished: true })));
     const rm = await Promise.all([1, 2, 3].map(() => ok(u, 'remove_session', { session_id: w })));
