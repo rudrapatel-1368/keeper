@@ -23,7 +23,7 @@ description: Keeper focus tracker words, rules and safe habits for sessions, the
 - A stopped session adds no focus time.
 - A day runs from 4am to 4am. Work after midnight belongs to the day before.
 - Weeks start on Monday.
-- There are no notes, promises or drift tracking in Keeper.
+- Only finished and waiting sessions can be removed. A stopped one stays in the history. A running or paused one can be stopped, not removed.
 
 ## Waiting sessions
 
@@ -37,7 +37,7 @@ A session counts by itself only when the Keeper page is on screen as it ends. Yo
 
 ## Ask first
 
-- **Stopping early:** warn that the count of three resets, and get a yes. Offer pausing if they may come back.
+- **Stopping early:** if one or two sessions already count towards the next increase, say that stopping loses them, and get a yes. Otherwise just stop. Offer pausing if they may come back.
 - **Removing a session, removing a friend, declining a friend request, or leaving Friends:** say exactly what will go, then wait for a yes. Ask even if their request already named it.
 - **Removing a to-do, goal or plan:** if they named the exact one and said to remove it, that is the yes. If it is unclear which one, ask.
 
