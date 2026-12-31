@@ -37,7 +37,7 @@ Then:
 - A session counts by itself only if Keeper is on screen when it ends. Otherwise Keeper asks whether you finished.
 - To remove a wrong session, click its day in Study history.
 - Pausing holds your time and keeps the count. Only stopping early resets it.
-- A day runs from 4am to 4am, so a promise written after midnight still counts as tonight's.
+- A day runs from 4am to 4am, so work finished after midnight still counts towards tonight.
 - Late-start mode is on when your first session, or opening the page before one, comes more than 30 minutes after your day starts.
 
 The rules are in `public/js/core.js`. To check them, run `python -m http.server 5174` in this folder and open http://localhost:5174/tests/.

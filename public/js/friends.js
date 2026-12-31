@@ -8,7 +8,7 @@ const NOUN = { day: 'today', week: 'this week', month: 'this month' };
 const nth = n => n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
 const PROFILE = 'friend-profile'; // synced, so every device knows you've joined
 
-export function createFriends({ h, button, seg, say, settings, onPage }) {
+export function createFriends({ h, button, seg, say, settings, onPage, race }) {
   let board = null, problem = '', period = 'week', sent = '', fetched = 0, busy = false, removing = null;
   const joined = () => store.get(PROFILE)?.name || '';
   const signedIn = () => !['local', 'signedout'].includes(sync.getState());
@@ -56,6 +56,16 @@ export function createFriends({ h, button, seg, say, settings, onPage }) {
     return h('div', { class: 'heat small', role: 'img', 'aria-label': `${p.name}’s focus over the past 3 months` }, cells);
   };
 
+  const row = (p, top, mine) => h('li', { class: p === mine && 'you' }, h('span', { class: 'place num' }, String(p.place)),
+    h('span', { class: 'who' }, p === mine && p.name !== 'You' ? `${p.name} (you)` : p.name), h('span', { class: 'track' }, h('i', { style: `width:${top ? p.total / top * 100 : 0}%` })), h('span', { class: 'total' }, c.fmtMin(p.total)));
+  // The leaders' boats and yours. First place is always nearest the lighthouse.
+  const sail = (rows, mine) => {
+    const top = rows[0]?.total || 0, four = rows.slice(0, 4);
+    if (mine && !four.includes(mine)) four[3] = mine;
+    race(four.map(p => ({ id: p.id, name: p === mine ? 'You' : p.name, boat: 'sloop', hull: p === mine ? 'r' : 'n', at: top ? p.total / top * .93 : 0 })));
+  };
+  const EXAMPLE = [['Maya', 410], ['You', 365], ['Sam', 240], ['Leo', 95]].map(([name, total], i) => ({ id: 'example' + i, name, total, place: i + 1 }));
+
   function render() {
     const has = signedIn(), name = joined(), asked = (has && name && board || []).filter(p => p.state === 'asked');
     $('friendBadge').hidden = !asked.length;
@@ -64,10 +74,13 @@ export function createFriends({ h, button, seg, say, settings, onPage }) {
     $('fSignin').hidden = has;
     $('fJoin').hidden = !has || !!name;
     $('fMain').hidden = !has || !name;
+    $('fIntro').hidden = has && !!name;
     if (!has || !name) {
       const f = $('joinForm').elements.name;
       if (!f.value) f.value = store.get('me')?.name || '';
       board = null;
+      $('fExample').replaceChildren(...EXAMPLE.map(p => row(p, EXAMPLE[0].total, EXAMPLE[1])));
+      sail(EXAMPLE, EXAMPLE[1]);
       return;
     }
     $('fProblem').textContent = problem;
@@ -87,8 +100,8 @@ export function createFriends({ h, button, seg, say, settings, onPage }) {
       : ahead ? `You’re ${nth(mine.place)} ${NOUN[period]}. ${c.fmtMin(ahead.total - mine.total)} more to catch ${ahead.name}.`
       : level ? `You’re level with ${level.name} at the top ${NOUN[period]}. One session breaks the tie.`
       : `You’re leading ${NOUN[period]}, ${c.fmtMin(mine.total - behind.total)} ahead of ${behind.name}.`;
-    $('fBoard').replaceChildren(...rows.map(p => h('li', { class: p === mine && 'you' }, h('span', { class: 'place num' }, String(p.place)),
-      h('span', { class: 'who' }, p === mine ? `${p.name} (you)` : p.name), h('span', { class: 'track' }, h('i', { style: `width:${top ? p.total / top * 100 : 0}%` })), h('span', { class: 'num total' }, c.fmtMin(p.total)))));
+    $('fBoard').replaceChildren(...rows.map(p => row(p, top, mine)));
+    sail(rows, mine);
 
     $('fGridsHead').hidden = !friends.length;
     $('fGrids').replaceChildren(...friends.sort((a, b) => a.name.localeCompare(b.name)).map(p => {

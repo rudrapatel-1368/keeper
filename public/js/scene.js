@@ -1,12 +1,12 @@
 // The lighthouse, drawn small and scaled up. A running session aims its beam at the counter;
 // a pause puts everything out. The beam's reach past the counter is the length of your session.
 export const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + .5) / 16);
-const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+export const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 export const C = Object.fromEntries(Object.entries({
   sky0: '#101f38', sky1: '#15294a', sky2: '#1b365c', sea0: '#123049', sea1: '#0e253b', sea2: '#0a1a2b',
   star: '#9fb6cc', lit1: '#3f5463', lit2: '#94906a', lit3: '#f5e4a0', white: '#e6eaea', shade: '#a8b4bd', deep: '#73838f',
   red: '#d5513c', redd: '#9c3a32', reddd: '#6b2a2b', rock: '#060f1a', rock2: '#0d1d2f', rock3: '#1a3047', lamp: '#fff6cf',
-  off: '#5b6f80', hull: '#c9d4db', glass: '#1d3448', iron: '#22303d', night: '#03070c',
+  off: '#5b6f80', glass: '#1d3448', iron: '#22303d', night: '#03070c',
 }).map(([k, v]) => [k, hex(v)]));
 export const rnd = i => { const x = Math.sin(i * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x); };
 const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
@@ -17,8 +17,8 @@ const LOOK = { idle: { power: 0, dark: .3, swing: 1 }, running: { power: 1, dark
 export function createScene(canvas, clock, text) {
   const ctx = canvas.getContext('2d');
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
-  let W = 0, H = 0, px = 4, img, visible = true, last = 0, looping = false, t0 = 0;
-  let view = { mode: 'idle', minutes: 15, count: 0, drifts: 0 }, now = { ...LOOK.idle };
+  let W = 0, H = 0, px = 4, img, visible = true, last = 0, looping = false, t0 = 0, sweepAt = 0;
+  let view = { mode: 'idle', minutes: 15, count: 0 }, now = { ...LOOK.idle };
 
   function size() {
     const r = canvas.getBoundingClientRect();
@@ -55,8 +55,8 @@ export function createScene(canvas, clock, text) {
     const narrow = px === 3, frame = canvas.getBoundingClientRect();
     if (!frame.width) return;
     const face = area([...clock.children], frame), words = area([...text.children].slice(1), frame);
-    const sea = Math.round(H * .7), foot = Math.round(H * (narrow ? .81 : .95));
-    const lx = Math.round(W * (narrow ? .27 : .2)), ly = Math.round(narrow ? H * .52 : (face.t + face.b) / 2);
+    const sea = Math.round(H * (narrow ? .58 : .7)), foot = Math.round(H * (narrow ? .775 : .95));
+    const lx = Math.round(W * (narrow ? .27 : .2)), ly = Math.round(narrow ? H * .51 : (face.t + face.b) / 2);
     const top = Math.round(narrow ? W * .1 : Math.min(W * .055, H * .11)), bottom = Math.round(top * 1.6);
     const glassH = Math.round(top * .62), glassW = Math.round(top * .72);
 
@@ -75,12 +75,6 @@ export function createScene(canvas, clock, text) {
     // three buoys: one lights for each finished session towards the next length
     const gap = Math.max(9, Math.round(W * .045)), bx = Math.round(W * .93) - gap * 2;
     for (let i = 0; i < 3; i++) { const x = bx + i * gap; box(x - 1, sea + 1, 3, 2, i < view.count ? C.red : C.redd); dot(x, sea, C.shade); box(x, sea - 2, 1, 2, C.off); }
-    // each drift today is a small boat off its course
-    for (let i = 0; i < Math.min(view.drifts, 14); i++) {
-      const x = Math.round(W * ((narrow ? .55 : .46) + (narrow ? .42 : .5) * rnd(i + 7))), y = Math.round(sea + 6 + rnd(i + 40) * (H - sea) * .2);
-      box(x - 2, y, 5, 1, C.hull); box(x - 1, y + 1, 3, 1, C.shade); box(x, y - 3, 1, 3, C.shade); box(x + 1, y - 2, 1, 2, C.white);
-    }
-
     // rock
     const rw = Math.round(W * (narrow ? .4 : .215)), rise = Math.round(H * .055);
     for (let x = lx - rw; x <= lx + rw; x++) {
@@ -160,14 +154,17 @@ export function createScene(canvas, clock, text) {
     ctx.putImageData(img, 0, 0);
   }
 
-  const settled = () => { const g = LOOK[view.mode]; return Object.keys(g).every(k => Math.abs(g[k] - now[k]) < .004); };
+  const settled = () => { if (sweepAt) return false; const g = LOOK[view.mode]; return Object.keys(g).every(k => Math.abs(g[k] - now[k]) < .004); };
   function loop(t) {
     const done = settled();
     if (!visible || calm.matches || (done && view.mode !== 'running')) { looping = false; return; }
     const dt = t - last;
     if (dt > (done ? 110 : 30)) {
       const g = LOOK[view.mode], pull = 1 - Math.exp(-Math.min(dt, 100) / 260);
-      for (const k in g) now[k] = done ? g[k] : now[k] + (g[k] - now[k]) * pull;
+      const u = sweepAt && (t - sweepAt) / 5200; // a finished session: once across the sky and back, then out
+      if (u >= 1) sweepAt = 0;
+      if (sweepAt) now = { power: Math.min(1, (1 - u) * 5), dark: 0, swing: 1.7 * (1 - Math.cos(2 * Math.PI * Math.max(0, u))) };
+      else for (const k in g) now[k] = done ? g[k] : now[k] + (g[k] - now[k]) * pull;
       t0 = t; last = t; draw();
       if (settled()) { now = { ...g }; draw(); }
     }
@@ -182,12 +179,15 @@ export function createScene(canvas, clock, text) {
   document.fonts?.ready.then(() => img && draw());
   new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) wake(); }).observe(canvas);
   let first = true;
-  return next => {
+  const show = next => {
     if (!first && JSON.stringify(next) === JSON.stringify(view)) return;
     if (first) now = { ...LOOK[next.mode] }; // opening the page mid-session shows it as it is
     first = false;
     view = next;
+    if (view.mode !== 'idle') sweepAt = 0;
     if (img) draw();
     wake();
   };
+  show.sweep = () => { if (!calm.matches && view.mode === 'idle') { sweepAt = performance.now(); wake(); } };
+  return show;
 }

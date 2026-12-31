@@ -112,13 +112,6 @@ export const planDone = (p, sessions, now) =>
 const clockRank = t => { if (!t) return 9999; const [h, m] = t.split(':').map(Number); return (h < ROLL ? h + 24 : h) * 60 + m; };
 export const sortPlans = ps => [...ps].sort((a, b) => clockRank(a.time) - clockRank(b.time) || a.made - b.made);
 
-// ---- drifts, counted by hour from 4am
-export function driftHours(drifts, since) {
-  const hours = Array.from({ length: 24 }, (_, i) => ({ hour: (i + ROLL) % 24, n: 0 }));
-  for (const d of drifts) if (d.at >= since) hours[(new Date(d.at).getHours() - ROLL + 24) % 24].n++;
-  return hours;
-}
-
 export function fmtMin(m) {
   const h = Math.floor(m / 60), r = m % 60;
   return h ? (r ? `${h}h ${r}m` : `${h}h`) : `${r}m`;

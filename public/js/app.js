@@ -20,33 +20,41 @@ function h(tag, props = {}, ...kids) {
   return el;
 }
 const button = (key, label, onclick, props = {}) => h('button', { type: 'button', 'data-k': key, onclick, ...props }, label);
-const time = ts => new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-const hourName = n => new Date(2026, 0, 1, n).toLocaleTimeString([], { hour: 'numeric' });
+const time = ts => new Date(ts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 const longDate = k => c.dateOf(k).toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' });
 const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
 
+// Small pixel icons for the actions that repeat on every row.
+const ICONS = { edit: '......##. .....#### ....##### ...#####. ..#####.. .#####... ####..... ###...... #........', remove: '##...## ###.### .#####. ..###.. .#####. ###.### ##...##' };
+function iconButton(name, key, label, onclick) {
+  const rows = ICONS[name].split(' '), NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'), path = document.createElementNS(NS, 'path');
+  for (const [k, v] of Object.entries({ viewBox: `0 0 ${rows.length} ${rows.length}`, width: rows.length * 2, height: rows.length * 2, 'shape-rendering': 'crispEdges', 'aria-hidden': 'true' })) svg.setAttribute(k, v);
+  path.setAttribute('fill', 'currentColor');
+  path.setAttribute('d', rows.flatMap((r, y) => [...r].map((v, x) => v === '#' ? `M${x} ${y}h1v1h-1z` : '')).join(''));
+  svg.append(path);
+  return button(key, svg, onclick, { class: 'icon', 'aria-label': label, title: label });
+}
+
 const scene = createScene($('scene'), $('clock'), document.querySelector('.watch'));
-const PAGES = ['focus', 'today', 'goals', 'drifts', 'friends', 'profile'];
-const voyage = createVoyage($('sea'), $('seaTags'));
-const ui = { page: 'focus', todoDay: 0, editGoal: null, dropId: null, planDay: 0, range: 13, confirmStop: false, fullDay: null, heatPick: null, hourPick: null };
+const PAGES = ['focus', 'today', 'goals', 'friends', 'profile'];
+const voyage = createVoyage($('sea'), $('seaTags')), dayTrip = createVoyage($('daySea'), $('dayTags'), { dawn: true }), race = createVoyage($('raceSea'), $('raceTags'), { moon: true });
+const ui = { page: 'focus', day: 0, editGoal: null, dropId: null, range: 13, confirmStop: false, fullDay: null, heatPick: null, fresh: false };
 const ladder = (sessions, now) => c.ladder(sessions, now, store.get('length'));
 const settings = () => ({ ...c.DEFAULTS, ...store.get('settings') });
-const friends = createFriends({ h, button, say, settings, onPage: () => ui.page === 'friends' && !document.hidden, seg });
+const friends = createFriends({ h, button, say, settings, onPage: () => ui.page === 'friends' && !document.hidden, seg, race });
 let said = null;
 let wasActive;
 
-function say(text, undo) {
-  said = { text, undo, until: Date.now() + 8000 };
+function say(text) {
+  said = { text, until: Date.now() + 8000 };
   renderSaid();
 }
 function renderSaid() {
-  if (said && Date.now() > said.until && !$('said').contains(document.activeElement)) said = null;
+  if (said && Date.now() > said.until) said = null;
   const onFocus = ui.page === 'focus';
-  $(onFocus ? 'toast' : 'said').replaceChildren();
-  const box = $(onFocus ? 'said' : 'toast');
-  if (box.shown === said && (!said || box.hasChildNodes())) return;
-  box.shown = said;
-  box.replaceChildren(...(said ? [said.text, said.undo ? ' ' : '', ...(said.undo ? [button('undo', 'Undo', () => { const f = said.undo; said = null; f(); renderSaid(); }, { class: 'quiet' })] : [])] : []));
+  $(onFocus ? 'toast' : 'said').textContent = '';
+  const box = $(onFocus ? 'said' : 'toast'), text = said?.text || '';
+  if (box.textContent !== text) box.textContent = text;
 }
 
 // ---- pages. They share one document, so the timer keeps running as you move between them
@@ -83,11 +91,23 @@ function pause() {
   ui.confirmStop = false;
   store.put('session', s.id, s.pausedAt ? { pausedAt: null, pausedMs: (s.pausedMs || 0) + now - s.pausedAt } : { pausedAt: now });
 }
-function drift() {
-  const now = Date.now(), id = store.newId();
-  store.put('drift', id, { at: now, sessionId: c.activeSession(store.all('session'), now)?.id || null });
-  say(`Drift logged at ${time(now)}.`, () => store.remove(id));
+// A finished session gets the beam swept across the sky, and its square lit up once you can see it.
+function celebrate(minutes) {
+  const now = Date.now(), l = ladder(store.all('session'), now), target = settings().day;
+  const done = c.minutesByDay(store.all('session'), now).get(c.dayKey(now)) || 0;
+  say(done >= target && done - minutes < target ? `Finished. That’s today’s ${c.fmtMin(target)} target, and your boat is in harbour.`
+    : l.minutes > minutes ? `Finished. Your sessions are now ${l.minutes} minutes.` : `Finished. ${c.fmtMin(minutes)} counted.`);
+  scene.sweep();
+  ui.fresh = true;
+  setTimeout(lightSquare, 400);
 }
+let heatSeen = false;
+function lightSquare() {
+  if (!ui.fresh || !heatSeen) return;
+  ui.fresh = false;
+  $('heat').querySelector(`[data-d="${c.dayKey(Date.now())}"]`)?.classList.add('fresh');
+}
+new IntersectionObserver(([e]) => { heatSeen = e.isIntersecting; lightSquare(); }, { threshold: .4 }).observe($('heat'));
 function chime() {
   if (!audio) return;
   [[392, 0], [523, .35], [659, .7]].forEach(([f, at]) => {
@@ -125,8 +145,7 @@ function tick() {
     if (ended && c.statusOf(ended, now) === 'done') {
       ui.confirmStop = false;
       chime();
-      const l = ladder(store.all('session'), now);
-      say(l.minutes > ended.minutes ? `Finished. Your sessions are now ${l.minutes} minutes.` : `Finished. ${ended.minutes} minutes counted.`);
+      celebrate(ended.minutes);
     }
     render();
   }
@@ -150,7 +169,7 @@ function seg(id, options, value, pick) {
 function render() {
   const key = document.activeElement?.dataset?.k;
   const now = Date.now(), today = c.dayKey(now), set = settings();
-  const sessions = store.all('session'), plans = store.all('plan'), drifts = store.all('drift');
+  const sessions = store.all('session'), plans = store.all('plan');
   const active = c.activeSession(sessions, now), l = ladder(sessions, now);
   const byDay = c.minutesByDay(sessions, now), tot = c.totals(byDay, today);
   const late = c.lateStart({ sessions, plans, settings: set, now, minutes: l.minutes });
@@ -159,7 +178,7 @@ function render() {
   // hero
   const mode = !active ? 'idle' : active.pausedAt ? 'paused' : 'running';
   document.documentElement.dataset.mode = mode;
-  scene({ mode, minutes: active?.minutes || l.minutes, count: l.top ? 3 : l.count, drifts: drifts.filter(d => c.dayKey(d.at) === today).length });
+  scene({ mode, minutes: active?.minutes || l.minutes, count: l.top ? 3 : l.count });
   $('now').textContent = active ? (active.title || 'Focus session') + (active.pausedAt ? ', paused' : `, until ${time(c.endOf(active, now))}`) : 'Your next session';
   $('rung').textContent = l.top ? `Sessions stop growing at ${c.LADDER.max} minutes.` : `Finish ${l.left} more in a row for ${l.minutes + c.LADDER.step} minutes.`;
   const waiting = active ? null : sessions.filter(s => c.statusOf(s, now) === 'waiting').sort((a, b) => a.start - b.start)[0];
@@ -173,60 +192,58 @@ function render() {
   $('less').disabled = l.minutes <= c.LENGTH.min;
   $('more').disabled = l.minutes >= c.LENGTH.max;
   $('mainControls').replaceChildren(...(waiting
-    ? [button('count', 'Yes, count it', () => { store.put('session', waiting.id, { counted: true }); say(`${c.fmtMin(waiting.minutes)} counted.`); }, { class: 'primary' }),
+    ? [button('count', 'Yes, count it', () => { store.put('session', waiting.id, { counted: true }); celebrate(waiting.minutes); }, { class: 'primary' }),
       button('uncount', 'No, remove it', () => { store.remove(waiting.id); say('Removed. Nothing was counted.'); })]
     : !active
-    ? [button('start', `Start ${l.minutes} minutes`, () => start(), { class: 'primary' }), button('drift', 'I drifted', drift)]
+    ? [button('start', `Start ${l.minutes} minutes`, () => start(), { class: 'primary' })]
     : ui.confirmStop
-      ? [button('drift', 'Keep going', () => { ui.confirmStop = false; render(); }, { class: 'primary' }), button('stop', 'Stop, count returns to 0', stop)]
-      : [...(active.pausedAt ? [button('pause', 'Resume', pause, { class: 'primary' })] : [button('drift', 'I drifted', drift, { class: 'primary' }), button('pause', 'Pause', pause)]), button('stop', 'Stop early', () => { ui.confirmStop = true; render(); })]));
+      ? [button('keepgoing', 'Keep going', () => { ui.confirmStop = false; render(); }, { class: 'primary' }), button('stop', 'Stop, count returns to 0', stop)]
+      : [active.pausedAt ? button('pause', 'Resume', pause, { class: 'primary' }) : button('pause', 'Pause', pause), button('stop', 'Stop early', () => { ui.confirmStop = true; render(); })]));
 
   // today
-  $('date').textContent = longDate(today);
+  const day = c.addDays(today, ui.day), dayEnd = time(c.timeOn(today, set.dayEnd));
+  $('hToday').textContent = ui.day ? 'Tomorrow' : 'Today';
+  $('date').textContent = longDate(day);
+  seg('whichDay', [[0, 'Today'], [1, 'Tomorrow']], ui.day, v => { ui.day = v; ui.editGoal = null; });
+  $('soFar').hidden = !!ui.day;
   $('late').hidden = !late.late;
   if (late.late) $('late').replaceChildren(h('div', { class: 'lateness' }, lateOn ? [
-    h('strong', {}, late.remaining >= l.minutes ? 'Late start. Here’s what’s still possible.' : `Nothing more fits before ${set.dayEnd}.`),
+    h('strong', {}, late.remaining >= l.minutes ? 'Late start. Here’s what’s still possible.' : `Nothing more fits before ${dayEnd}.`),
     h('p', {}, late.remaining >= l.minutes
-      ? (late.done >= set.day ? `You’ve met today’s ${c.fmtMin(set.day)} target.` : late.reachable >= set.day ? `Your full ${c.fmtMin(set.day)} target still fits: ${c.fmtMin(set.day - late.done)} to go, with ${c.fmtMin(late.remaining)} left before ${set.dayEnd}.` : `${c.fmtMin(late.remaining)} left before ${set.dayEnd}. You can still reach ${c.fmtMin(late.reachable)} today.`)
-      : 'Write tomorrow’s promise and rest.'),
+      ? (late.done >= set.day ? `You’ve met today’s ${c.fmtMin(set.day)} target.` : late.reachable >= set.day ? `Your full ${c.fmtMin(set.day)} target still fits: ${c.fmtMin(set.day - late.done)} to go, with ${c.fmtMin(late.remaining)} left before ${dayEnd}.` : `${c.fmtMin(late.remaining)} left before ${dayEnd}. You can still reach ${c.fmtMin(late.reachable)} today.`)
+      : 'Plan tomorrow and rest.'),
     late.gone.length ? h('p', { class: 'muted' }, `${plural(late.gone.length, 'planned session')} no longer ${late.gone.length === 1 ? 'fits' : 'fit'} today.`) : null,
     h('div', { class: 'row' }, button('full', 'Show the full day', () => { ui.fullDay = today; render(); }, { class: 'quiet' }),
       late.gone.length ? button('move', 'Move them to tomorrow', () => late.gone.forEach(p => store.put('plan', p.id, { day: c.addDays(today, 1) })), { class: 'quiet' }) : null),
   ] : button('full', 'Show only what’s still possible', () => { ui.fullDay = null; render(); }, { class: 'quiet' })));
 
-  renderPromises(today);
-
-  const day = c.addDays(today, ui.planDay);
-  seg('planDay', [[0, 'Today'], [1, 'Tomorrow']], ui.planDay, v => ui.planDay = v);
-  const hidden = lateOn && !ui.planDay ? new Set(late.gone.map(p => p.id)) : new Set();
-  const shown = c.sortPlans(plans.filter(p => p.day === day && !hidden.has(p.id) && !(lateOn && !ui.planDay && c.planDone(p, sessions, now))));
+  const hidden = lateOn && !ui.day ? new Set(late.gone.map(p => p.id)) : new Set();
+  const shown = c.sortPlans(plans.filter(p => p.day === day && !hidden.has(p.id) && !(lateOn && !ui.day && c.planDone(p, sessions, now))));
   $('plans').replaceChildren(...(shown.length ? shown.map(p => {
     const done = c.planDone(p, sessions, now), earned = done && !p.done;
     return h('li', { class: done && 'done' },
       check('p' + p.id, done, p.title, () => store.put('plan', p.id, { done: !p.done }), earned),
-      p.time ? h('span', { class: 'at num' }, p.time) : null,
-      h('span', { class: 't' }, p.title),
-      !done && !active && !ui.planDay ? button('go' + p.id, 'Start', () => start(p), { 'aria-label': `Start ${p.title}` }) : null,
-      button('x' + p.id, 'Remove', () => store.remove(p.id), { class: 'quiet', 'aria-label': `Remove ${p.title}` }));
-  }) : [h('li', { class: 'empty' }, ui.planDay ? 'Nothing planned for tomorrow.' : lateOn ? 'No planned sessions left for today.' : 'Nothing planned today.')]));
+      h('span', { class: 't' }, p.title, p.time ? h('small', {}, time(c.timeOn(p.day, p.time))) : null),
+      !done && !active && !ui.day ? button('go' + p.id, 'Start', () => start(p), { 'aria-label': `Start ${p.title}` }) : null,
+      iconButton('remove', 'x' + p.id, `Remove ${p.title}`, () => store.remove(p.id)));
+  }) : [h('li', { class: 'empty' }, ui.day ? 'Nothing planned for tomorrow.' : lateOn ? 'No planned sessions left for today.' : 'Nothing planned today.')]));
 
   const trips = {};
   for (const k of ['day', 'week', 'month']) {
-    const v = tot[k], target = set[k], left = target - v, goals = goalsFor(k, k === 'day' ? c.addDays(today, ui.todoDay) : c.periodKey(k, today));
+    const v = tot[k], target = set[k], left = target - v, goals = goalsFor(k, k === 'day' ? c.addDays(today, ui.day) : c.periodKey(k, today));
     trips[k] = Math.min(1, v / target);
     $('amt-' + k).textContent = c.fmtMin(v);
     $('of-' + k).textContent = `of ${c.fmtMin(target)} focused`;
     $('togo-' + k).textContent = left > 0 ? `${c.fmtMin(left)} to go, about ${plural(Math.ceil(left / l.minutes), 'session')}.` : 'Target reached. You’re in harbour.';
     $('count-' + k).textContent = goals.length ? `${goals.filter(g => g.done).length} of ${goals.length} done` : '';
-    const list = $('goals-' + k), ahead = k === 'day' && ui.todoDay;
+    const list = $('goals-' + k), ahead = k === 'day' && ui.day;
     if (list.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') continue; // don't wipe what you're typing
     list.replaceChildren(...(goals.length ? goals.map(g => ui.editGoal === g.id ? editRow(g) : h('li', { class: g.done && 'done' },
       ahead ? null : check('g' + g.id, g.done, g.text, () => store.put('goal', g.id, { done: !g.done })), h('span', { class: 't' }, g.text),
-      button('e' + g.id, 'Edit', () => { ui.editGoal = g.id; render(); list.querySelector('input').select(); }, { class: 'quiet', 'aria-label': `Edit ${g.text}` }),
-      button('x' + g.id, 'Remove', () => store.remove(g.id), { class: 'quiet', 'aria-label': `Remove ${g.text}` }))) : [h('li', { class: 'empty' }, k !== 'day' ? 'No goals yet.' : ahead ? 'Nothing for tomorrow yet.' : 'Nothing on today’s list yet.')]));
+      iconButton('edit', 'e' + g.id, `Edit ${g.text}`, () => { ui.editGoal = g.id; render(); list.querySelector('input').select(); }),
+      iconButton('remove', 'x' + g.id, `Remove ${g.text}`, () => store.remove(g.id)))) : [h('li', { class: 'empty' }, k !== 'day' ? 'No goals yet.' : ahead ? 'Nothing for tomorrow yet.' : 'Nothing on today’s list yet.')]));
   }
-  seg('todoDay', [[0, 'Today'], [1, 'Tomorrow']], ui.todoDay, v => { ui.todoDay = v; ui.editGoal = null; });
-  $('todoLabel').textContent = ui.todoDay ? 'Add for tomorrow' : 'Add for today';
+  $('todoLabel').textContent = ui.day ? 'Add for tomorrow' : 'Add for today';
 
   const todo = goalsFor('day', today), left = goalsFor('day', c.addDays(today, -1)).filter(g => !g.done);
   $('beside').classList.toggle('stack', ui.range === 53); // the full year needs the whole width
@@ -234,14 +251,17 @@ function render() {
   $('todo').replaceChildren(...(todo.length ? todo.map(g => h('li', { class: g.done && 'done' },
     h('button', { type: 'button', class: 'tick', 'data-k': 'd' + g.id, 'aria-pressed': String(!!g.done), onclick: () => store.put('goal', g.id, { done: !g.done }) }, h('i'), h('span', { class: 't' }, g.text))))
     : [h('li', { class: 'empty' }, 'Nothing on today’s list yet.')]));
-  $('carry').hidden = !left.length;
-  $('carry').replaceChildren(button('carry', `Bring over ${left.length} unfinished from yesterday`, () => left.forEach(g => store.put('goal', g.id, { key: today }))));
-  voyage(trips);
-  $('voyage').setAttribute('aria-label', `Boats sailing to the lighthouse. Today ${Math.floor(trips.day * 100)}%, this week ${Math.floor(trips.week * 100)}%, this month ${Math.floor(trips.month * 100)}% of the way.`);
+  for (const [id, show] of [['carryFocus', true], ['carryToday', !ui.day]]) {
+    $(id).hidden = !left.length || !show;
+    $(id).replaceChildren(button(id, `Bring over ${left.length} unfinished from yesterday`, () => left.forEach(g => store.put('goal', g.id, { key: today }))));
+  }
+  dayTrip([{ id: 'day', name: 'Today', boat: 'small', at: trips.day }]);
+  voyage([{ id: 'month', name: 'This month', boat: 'ship', at: trips.month }, { id: 'week', name: 'This week', boat: 'sloop', at: trips.week }]);
+  $('dayScene').setAttribute('aria-label', `A boat sailing to the lighthouse, ${Math.floor(trips.day * 100)}% of the way to today’s target.`);
+  $('voyage').setAttribute('aria-label', `Boats sailing to the lighthouse. This week ${Math.floor(trips.week * 100)}%, this month ${Math.floor(trips.month * 100)}% of the way.`);
 
   renderHeat(byDay, today, set);
   renderDay(sessions, now);
-  renderDrifts(drifts, now);
 
   friends.render();
   renderProfile(sessions, byDay, l, today, now);
@@ -257,28 +277,6 @@ function editRow(g) {
     input, h('button', { type: 'submit' }, 'Save'), button('c' + g.id, 'Cancel', () => close(), { class: 'quiet' })));
 }
 const check = (key, on, label, click, disabled) => h('button', { type: 'button', class: 'check', 'data-k': key, 'aria-pressed': String(!!on), 'aria-label': `Done: ${label}`, onclick: click, disabled }, h('i'));
-
-function renderPromises(today) {
-  const yest = c.addDays(today, -1), block = (day, title) => {
-    const p = store.get('promise:' + day);
-    if (!p) return null;
-    const mark = v => () => store.put('promise', 'promise:' + day, { result: p.result === v ? null : v });
-    return h('div', { class: 'promise' }, h('p', { class: 'muted' }, title), h('blockquote', {}, p.text),
-      h('div', { class: 'row' }, button('kept' + day, 'Kept', mark('kept'), { 'aria-pressed': String(p.result === 'kept') }), button('broken' + day, 'Broken', mark('broken'), { 'aria-pressed': String(p.result === 'broken') })));
-  };
-  const old = store.get('promise:' + yest);
-  $('promiseToday').replaceChildren(...[old && !old.result ? block(yest, 'Yesterday’s promise, still unmarked') : null,
-    block(today, 'Today’s promise') || h('p', { class: 'promise muted' }, 'No promise for today. Write tomorrow’s tonight.')].filter(Boolean));
-
-  const next = store.get('promise:' + c.addDays(today, 1)), input = $('promiseForm').elements.text;
-  if (document.activeElement !== input && input.dataset.saved !== (next?.text || '') + today) { input.value = next?.text || ''; input.dataset.saved = (next?.text || '') + today; }
-  $('promiseFor').textContent = `On ${c.dateOf(c.addDays(today, 1)).toLocaleDateString([], { weekday: 'long' })} I will`;
-  const days = Array.from({ length: 14 }, (_, i) => c.addDays(today, i - 13)), res = days.map(d => store.get('promise:' + d)?.result);
-  const kept = res.filter(r => r === 'kept').length, marked = res.filter(Boolean).length;
-  $('promiseLog').replaceChildren(...(marked ? [
-    h('div', { class: 'marks', 'aria-hidden': 'true' }, days.map((d, i) => h('span', { class: res[i], title: longDate(d) }, res[i] === 'kept' ? '✓' : res[i] === 'broken' ? '✕' : ''))),
-    h('p', { class: 'muted' }, `${kept} kept of ${marked} marked in the last 14 days.`)] : []));
-}
 
 function renderHeat(byDay, today, set) {
   seg('range', [[53, 'Past year'], [13, 'Past 3 months']], ui.range, v => { ui.range = v; ui.heatPick = null; $('heat').dataset.r = ''; });
@@ -312,7 +310,7 @@ function renderDay(sessions, now) {
     h('span', { class: 't' }, `${c.fmtMin(s.minutes)}${s.title ? `, ${s.title}` : ''}`, h('small', {}, `${time(s.start)} to ${time(c.endOf(s, now))}`)),
     ...(ui.dropId === s.id
       ? [button('drop' + s.id, 'Yes, remove', () => { ui.dropId = null; store.remove(s.id); }), button('keep' + s.id, 'Keep', () => { ui.dropId = null; render(); }, { class: 'quiet' })]
-      : [button('drop' + s.id, 'Remove', () => { ui.dropId = s.id; render(); }, { class: 'quiet', 'aria-label': `Remove the ${c.fmtMin(s.minutes)} session from ${time(s.start)}` })]))));
+      : [iconButton('remove', 'drop' + s.id, `Remove the ${c.fmtMin(s.minutes)} session from ${time(s.start)}`, () => { ui.dropId = s.id; render(); })]))));
 }
 function heatText(el) { $('heatRead').textContent = el ? `${longDate(el.dataset.d)}: ${+el.dataset.m ? c.fmtMin(+el.dataset.m) : 'no finished sessions'}` : $('heat').dataset.sum; }
 $('heat').addEventListener('pointerover', e => heatText(e.target.closest('.d')));
@@ -324,19 +322,6 @@ $('heat').addEventListener('keydown', e => {
   const today = c.dayKey(Date.now()), d = c.addDays(ui.heatPick || today, { ArrowLeft: -7, ArrowRight: 7, ArrowUp: -1, ArrowDown: 1 }[e.key]);
   if ($('heat').querySelector(`[data-d="${d}"]`)) { ui.heatPick = d; render(); $('heat').querySelector('.on').scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
 });
-
-function renderDrifts(drifts, now) {
-  const hours = c.driftHours(drifts, now - 30 * 864e5), total = hours.reduce((a, x) => a + x.n, 0), max = Math.max(...hours.map(x => x.n));
-  if (!total) { $('driftRead').textContent = ''; $('drifts').replaceChildren(h('p', { class: 'muted' }, 'Tap “I drifted” whenever you reach for your phone. The hours it happens most will show up here.')); return; }
-  const peaks = hours.filter(x => x.n === max);
-  const base = `${plural(total, 'drift')} in the last 30 days.` + (total >= 5 && peaks.length === 1 ? ` Most often in the hour from ${hourName(peaks[0].hour)}.` : '');
-  const tell = x => $('driftRead').textContent = x ? `${hourName(x.hour)} to ${hourName((x.hour + 1) % 24)}: ${plural(x.n, 'drift')}` : base;
-  $('drifts').replaceChildren(h('div', { class: 'bars', onpointerleave: () => tell(hours.find(x => x.hour === ui.hourPick)) }, hours.map(x =>
-    h('button', { type: 'button', 'data-k': 'h' + x.hour, class: ui.hourPick === x.hour && 'on', 'aria-label': `${hourName(x.hour)}: ${plural(x.n, 'drift')}`, onpointerenter: () => tell(x), onfocus: () => tell(x), onclick: () => { ui.hourPick = ui.hourPick === x.hour ? null : x.hour; render(); } },
-      x.n === max && peaks.length === 1 ? h('b', {}, String(x.n)) : null, x.n ? h('i', { style: `height:${x.n / max * 82}%` }) : null))),
-    h('div', { class: 'hours', 'aria-hidden': 'true' }, [4, 8, 12, 16, 20, 0].map(n => h('span', {}, hourName(n)))));
-  tell(hours.find(x => x.hour === ui.hourPick));
-}
 
 const STATES = { local: 'This device only', signedout: 'Sign in', idle: 'Synced', syncing: 'Syncing', synced: 'Synced', offline: 'Offline', error: 'Sync problem' };
 const DETAIL = { offline: 'You’re offline. Changes are saved here and will sync when you reconnect.', error: 'The server refused the last sync. Your changes are safe here. Check that supabase/schema.sql has been run.', syncing: 'Syncing now.' };
@@ -356,14 +341,14 @@ function renderAccount() {
   $('outRow').hidden = inn;
 }
 function renderProfile(sessions, byDay, l, today, now) {
-  const my = me(), kept = store.all('promise').filter(p => p.result === 'kept').length;
+  const my = me();
   $('pAvatar').replaceChildren(avatar(my.avatar, 144));
   $('pName').textContent = my.name || 'Choose a username';
   const total = [...byDay.values()].reduce((a, b) => a + b, 0);
   $('pStats').replaceChildren(...[
     ['Total focus', c.fmtMin(total)], ['Sessions finished', sessions.filter(s => c.statusOf(s, now) === 'done').length], ['Current streak', plural(c.streak(byDay, today), 'day')],
-    ['Best streak', plural(c.bestStreak(byDay), 'day')], ['Session length', c.fmtMin(l.minutes)], ['Promises kept', kept],
-  ].map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', { class: 'num' }, String(v)))));
+    ['Best streak', plural(c.bestStreak(byDay), 'day')], ['Session length', c.fmtMin(l.minutes)],
+  ].map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, String(v)))));
   $('picks').replaceChildren(...AVATARS.map(id => button('av' + id, avatar(id, 64), () => store.put('profile', 'me', { ...my, avatar: id }), { 'aria-pressed': String(id === my.avatar), 'aria-label': avatarName(id), title: avatarName(id) })));
   if (document.activeElement !== $('userForm').elements.name) $('userForm').elements.name.value = my.name;
 }
@@ -376,24 +361,19 @@ function setUsername(name) {
 const onSubmit = (id, f) => $(id).addEventListener('submit', e => { e.preventDefault(); f(e.target.elements, e); });
 onSubmit('planForm', f => {
   if (!f.title.value.trim()) return;
-  store.put('plan', store.newId(), { title: f.title.value.trim(), time: f.time.value, day: c.addDays(c.dayKey(Date.now()), ui.planDay), done: false, made: Date.now() });
+  store.put('plan', store.newId(), { title: f.title.value.trim(), time: f.time.value, day: c.addDays(c.dayKey(Date.now()), ui.day), done: false, made: Date.now() });
   const now = Date.now(), t = f.time.value, day = c.dayKey(now), set = settings();
-  if (!ui.planDay && t && c.timeOn(day, t) < now - 10 * c.MIN && ui.fullDay !== day && c.lateStart({ sessions: store.all('session'), plans: [], settings: set, now, minutes: 15 }).late) say(`${t} has already passed, so that session is put away.`);
+  if (!ui.day && t && c.timeOn(day, t) < now - 10 * c.MIN && ui.fullDay !== day && c.lateStart({ sessions: store.all('session'), plans: [], settings: set, now, minutes: 15 }).late) say(`${time(c.timeOn(day, t))} has already passed, so that session is put away.`);
   f.title.value = f.time.value = ''; f.title.focus();
 });
 document.querySelectorAll('[data-goal]').forEach(form => form.addEventListener('submit', e => {
   e.preventDefault();
   const input = form.elements.text, period = form.dataset.goal;
   if (!input.value.trim()) return;
-  store.put('goal', store.newId(), { text: input.value.trim(), period, key: c.periodKey(period, c.addDays(c.dayKey(Date.now()), period === 'day' ? ui.todoDay : 0)), done: false, made: Date.now() });
+  store.put('goal', store.newId(), { text: input.value.trim(), period, key: c.periodKey(period, c.addDays(c.dayKey(Date.now()), period === 'day' ? ui.day : 0)), done: false, made: Date.now() });
   input.value = '';
 }));
 $('editTargets').onclick = () => $('openSettings').click();
-onSubmit('promiseForm', (f, e) => {
-  if (!f.text.value.trim()) return;
-  store.put('promise', 'promise:' + c.addDays(c.dayKey(Date.now()), 1), { text: f.text.value.trim(), result: null });
-  const b = e.target.querySelector('button'); b.textContent = 'Saved'; setTimeout(() => b.textContent = 'Save', 1800);
-});
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
 $('openSettings').onclick = () => {
   const s = settings(), f = $('settingsForm').elements;

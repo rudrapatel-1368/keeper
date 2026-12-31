@@ -11,10 +11,9 @@ Keeper is a daily focus tracker with a lighthouse theme. You start a session, th
 | Page | What it does |
 |---|---|
 | **Focus** | The timer and session length. Study history and today's to-do list sit below it. |
-| **Today** | Today's promise and planned sessions, and tomorrow's promise. Late-start mode shows what still fits in the day. |
-| **Goals** | Focus time against your day, week and month targets, with a boat for each. The to-do list is edited here, for today or tomorrow, along with week and month goals. |
-| **Drifts** | The hours when you get distracted, from the drift button. |
-| **Friends** | Swap codes, then compare focus time on a leaderboard. |
+| **Today** | Today's focus time, the to-do list and planned sessions, with a boat sailing towards the daily target. Switch to Tomorrow to plan ahead. Late-start mode shows what still fits in the day. |
+| **Goals** | Focus time against your week and month targets, with a boat for each, and the goals for each. |
+| **Friends** | Swap codes, then compare focus time on a leaderboard. The top boats race across the scene. |
 | **Profile** | Username, pixel icon, stats and account. Opened from the icon at the top right. |
 
 ## How it fits together
@@ -39,7 +38,7 @@ Keeper is a daily focus tracker with a lighthouse theme. You start a session, th
 | `public/js/sync.js` | Sign-in and sync with Supabase |
 | `public/js/friends.js` | The Friends page |
 | `public/js/scene.js` | The lighthouse |
-| `public/js/voyage.js` | The boats on Goals |
+| `public/js/voyage.js` | The boats on Today, Goals and Friends |
 | `public/js/avatars.js` | The pixel icons |
 | `supabase/schema.sql` | The records table and who can read it |
 | `supabase/friends.sql` | The tables and functions behind Friends |
@@ -52,9 +51,11 @@ Keeper is a daily focus tracker with a lighthouse theme. You start a session, th
 - **Totals are worked out from the sessions, not kept as separate records.** Only the daily totals shared with friends are sent as numbers. Removing a session corrects every total, and two devices with the same records always agree.
 - **The newest edit wins** when two devices change the same record.
 - **A day runs from 4am to 4am,** so late-night work belongs to the day it started in.
-- **Friends must both agree.** They see only name, focus time per day, daily target and session length. Promises, plans, goals and drifts stay private.
+- **Friends must both agree.** They see only name, focus time per day, daily target and session length. To-do lists, plans and goals stay private.
 - **Each area has its own page,** with a navigation bar that stays at the top. A single long page felt too busy.
-- **There is no notes section.** Friends replaced it.
+- **There are no notes, promises or drift tracking.** All three were built, then removed to keep Keeper focused. Old `promise` and `drift` records may still exist in people's data and are ignored.
+- **Each colour has a job.** Yellow is for the main button and the lighthouse's light. Red marks the page you're on and your own boat. The history grid runs from pale yellow (a little) to red (daily target met).
+- **Key numbers use the pixel font.** Everything else uses the plain one.
 
 ## What's next
 
