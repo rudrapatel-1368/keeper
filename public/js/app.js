@@ -66,6 +66,7 @@ function route() {
   document.querySelectorAll('.bar nav a, .me').forEach(a => a.hash === '#' + ui.page ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   $('heat').dataset.r = ''; // scroll the grid to today once it's on screen
   scrollTo(0, 0);
+  if (ui.page === 'profile') loadApps();
 }
 addEventListener('hashchange', () => { route(); render(); tick(); if (ui.page === 'friends') friends.open(); });
 
@@ -271,7 +272,12 @@ function render() {
 const goalsFor = (period, key) => store.all('goal').filter(g => g.period === period && g.key === key).sort((a, b) => a.made - b.made);
 function editRow(g) {
   const input = h('input', { value: g.text, maxlength: 140, 'aria-label': 'Edit item', required: true });
-  const close = text => { input.blur(); ui.editGoal = null; if (text) store.put('goal', g.id, { text }); else render(); };
+  const close = text => {
+    input.blur(); ui.editGoal = null;
+    if (text && store.get(g.id)) return store.put('goal', g.id, { text });
+    if (text) say('That item was removed somewhere else, so it wasn’t saved.');
+    render();
+  };
   input.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
   return h('li', {}, h('form', { class: 'editing', onsubmit: e => { e.preventDefault(); if (input.value.trim()) close(input.value.trim()); } },
     input, h('button', { type: 'submit' }, 'Save'), button('c' + g.id, 'Cancel', () => close(), { class: 'quiet' })));
@@ -356,6 +362,41 @@ function setUsername(name) {
   store.put('profile', 'me', { ...me(), name });
   if (store.get('friend-profile')) store.put('profile', 'friend-profile', { name }); // friends see the same name
 }
+
+// ---- connected apps, on the Profile page. Fetched when the page opens and after a change, not on each redraw
+let apps = [], appsFor = null, appsProblem = '', dropping = null, asked = 0;
+async function loadApps() {
+  const who = sync.user(), n = ++asked;
+  if (who !== appsFor) { apps = []; appsProblem = ''; dropping = null; appsFor = who; renderApps(); }
+  if (!who || !sync.configured) return;
+  let list = [], problem = '';
+  try { list = await sync.grants() || []; }
+  catch (e) { if (e.status !== 404) problem = 'Couldn’t load your connected apps.'; }
+  if (n !== asked || sync.user() !== who) return;
+  apps = list.map(g => ({ ...g, client: { ...g.client, name: [...(g.client.name || 'An app with no name')].slice(0, 60).join('') } })); appsProblem = problem;
+  renderApps();
+}
+function renderApps() {
+  const key = document.activeElement?.dataset?.k;
+  $('apps').hidden = !apps.length && !appsProblem;
+  $('appList').hidden = $('appsNote').hidden = !apps.length;
+  $('appsProblem').textContent = appsProblem;
+  $('appList').replaceChildren(...apps.map(({ client, granted_at }) => h('li', {},
+    h('span', { class: 't' }, h('bdi', {}, client.name), h('small', {}, `Allowed ${new Date(granted_at).toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' })}`)),
+    h('span', { class: 'row' }, dropping === client.id
+      ? [button('app' + client.id, 'Yes, disconnect', () => disconnect(client), { 'aria-label': `Yes, disconnect ${client.name}` }),
+        button('stay' + client.id, 'Keep', () => { dropping = null; renderApps(); $('appList').querySelector(`[data-k="app${CSS.escape(client.id)}"]`)?.focus(); }, { class: 'quiet' })]
+      : [button('app' + client.id, 'Disconnect', () => { dropping = client.id; renderApps(); }, { class: 'quiet', 'aria-label': `Disconnect ${client.name}` })]))));
+  if (key?.startsWith('app')) $('appList').querySelector(`[data-k="${CSS.escape(key)}"]`)?.focus({ preventScroll: true });
+}
+async function disconnect(client) {
+  $('appList').querySelectorAll('button').forEach(b => b.disabled = true);
+  try { await sync.disconnect(client.id); say(`${client.name} was disconnected.`); }
+  catch { say('Couldn’t disconnect. Check your connection and try again.'); }
+  dropping = null;
+  await loadApps();
+}
+sync.onState(() => { if (ui.page === 'profile' && sync.user() !== appsFor) loadApps(); });
 
 // ---- forms
 const onSubmit = (id, f) => $(id).addEventListener('submit', e => { e.preventDefault(); f(e.target.elements, e); });
