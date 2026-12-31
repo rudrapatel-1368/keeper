@@ -108,6 +108,8 @@ export class Keeper {
       if (!p) return true;
       if (old) {
         if (old.kind !== kind) throw new ToolError('not_found', 'There is nothing with that id. List the items again to get current ids.');
+        // Writing the same values again would give the row a newer time, and beat an edit still on its way from a device.
+        if (Object.entries(p).every(([key, v]) => Object.is(old.data[key], v))) return true;
         return this.kept(await this.db.replace(old, { kind, data: { ...old.data, ...p }, deleted: false }));
       }
       if (!orCreate) throw new ToolError('not_found', 'There is nothing with that id. It may have been removed on another device. List the items again to get current ids.');
