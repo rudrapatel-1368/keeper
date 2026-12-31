@@ -8,6 +8,7 @@ export { sql };
 export const { API, SITE, KEY } = JSON.parse(readFileSync(join(DIR, 'stack.json'), 'utf8'));
 if (!/^http:\/\/127\.0\.0\.1:/.test(API)) throw new Error('These tests only run against the local stack.');
 export const MCP = `${API}/functions/v1/keeper-mcp`;
+const CALL = process.env.KEEPER_MCP || MCP; // another copy of the server, while working on a tool
 export const MIN = 60_000;
 
 export async function http(path, { token, body, form, method, headers } = {}) {
@@ -59,7 +60,7 @@ export function mint(token, changes) {
 
 // ---- tools
 export async function rpc(token, method, params = {}) {
-  return http(MCP, { token, body: { jsonrpc: '2.0', id: 1, method, params }, headers: { Accept: 'application/json, text/event-stream', 'MCP-Protocol-Version': '2025-06-18' } });
+  return http(CALL, { token, body: { jsonrpc: '2.0', id: 1, method, params }, headers: { Accept: 'application/json, text/event-stream', 'MCP-Protocol-Version': '2025-06-18' } });
 }
 const parse = r => r.json || JSON.parse(r.text.split('\n').filter(l => l.startsWith('data: ')).at(-1)?.slice(6) || 'null');
 export const listTools = async token => parse(await rpc(token, 'tools/list')).result.tools;
