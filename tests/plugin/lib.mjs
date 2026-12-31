@@ -60,7 +60,13 @@ export function mint(token, changes) {
 
 // ---- tools
 export async function rpc(token, method, params = {}) {
-  return http(CALL, { token, body: { jsonrpc: '2.0', id: 1, method, params }, headers: { Accept: 'application/json, text/event-stream', 'MCP-Protocol-Version': '2025-06-18' } });
+  const send = () => http(CALL, { token, body: { jsonrpc: '2.0', id: 1, method, params }, headers: { Accept: 'application/json, text/event-stream', 'MCP-Protocol-Version': '2025-06-18' } });
+  const r = await send();
+  // The local runtime replaces a worker after 1 to 2 seconds of processing in total, which hundreds of quick tests reach, and
+  // drops what it was doing. This text is the runtime's own, never the function's. It's retried once, and always reported.
+  if (r.status !== 500 || !r.text.includes('Request failed due to an internal server error')) return r;
+  console.warn(`The local runtime dropped a request (${params.name || method}). Trying once more.`);
+  return send();
 }
 const parse = r => r.json || JSON.parse(r.text.split('\n').filter(l => l.startsWith('data: ')).at(-1)?.slice(6) || 'null');
 export const listTools = async token => parse(await rpc(token, 'tools/list')).result.tools;
