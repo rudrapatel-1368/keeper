@@ -37,6 +37,8 @@ A session counts by itself only when the Keeper page is on screen as it ends. Yo
 
 ## Ask first
 
+Ask once. Any clear yes is enough: never make the person repeat it or use set words.
+
 - **Stopping early:** if one or two sessions already count towards the next increase, say that stopping loses them, and get a yes. Otherwise just stop. Offer pausing if they may come back.
 - **Removing a session, removing a friend, declining a friend request, or leaving Friends:** say exactly what will go, then wait for a yes. Ask even if their request already named it.
 - **Removing a to-do, goal or plan:** if they named the exact one and said to remove it, that is the yes. If it is unclear which one, ask.

@@ -107,7 +107,7 @@ export const timer: Tool[] = [
   }),
   tool({
     name: 'stop_session', title: 'Stop the session early',
-    description: 'Ends the running or paused session early, and it can’t be restarted. A stopped session adds no focus time, and the count of three finished sessions towards a longer length goes back to zero. A session whose time already ran out can’t be stopped.',
+    description: 'Ends the running or paused session early, and it can’t be restarted. A stopped session adds no focus time, and the count of three finished sessions towards a longer length goes back to zero. If finished sessions would be lost from that count, say so once and offer pausing; a plain yes is then enough. A session whose time already ran out can’t be stopped.',
     hints: { destructive: true, idempotent: true }, input: { session_id: sessionId },
     output: {
       session: sessionShape, count_reset: z.boolean().describe('True when this call took finished sessions off the count of three. False if there were none to lose.'),
