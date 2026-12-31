@@ -2,7 +2,7 @@
   color-scheme: dark;
   --sea: #0a1a2b; --raise: #12283e; --line: #28435c; --edge: #6d8aa3;
   --foam: #eaf1f5; --muted: #a3b8c9; --beam: #f5e4a0; --red: #f0836b;
-  --h1: #d5513c; --h2: #e5843a; --h3: #f0b249; --h4: #fbe67a;
+  --h1: #fbe67a; --h2: #f0b249; --h3: #e5843a; --h4: #d5513c;
   --ground: #081420; --bar: calc(64px + env(safe-area-inset-top));
   --gutter: max(clamp(1.1rem, 4vw, 3.5rem), calc(50vw - 600px));
 }
