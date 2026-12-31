@@ -134,7 +134,7 @@ node tools/build-core.mjs --check
 node --test tests/plugin/*.test.mjs
 ```
 
-After changing the tools or `public/`, run `node tests/plugin/stack.mjs copy` before testing again. `node tests/plugin/stack.mjs down` deletes it all.
+After changing the tools, run `node tests/plugin/stack.mjs copy` before testing again. Changes in `public/` show up by themselves. `node tests/plugin/stack.mjs down` deletes it all.
 
 ## Known risks
 
