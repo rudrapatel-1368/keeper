@@ -33,14 +33,15 @@ export function timeOn(key, hhmm) {
   return d.getTime();
 }
 
-// ---- sessions: { id, start, minutes, title, planId, stoppedAt, pausedAt, pausedMs }
+// ---- sessions: { id, start, minutes, title, planId, stoppedAt, pausedAt, pausedMs, ask, counted }
+// With `ask`, running out of time isn't enough: it counts once Keeper saw it end on screen, or you say you finished.
 // While paused, the end moves back with the clock, so the time left stands still.
 const plannedEnd = s => s.start + s.minutes * MIN + (s.pausedMs || 0);
 export const endOf = (s, now) => plannedEnd(s) + (s.pausedAt && s.pausedAt < plannedEnd(s) ? Math.max(0, now - s.pausedAt) : 0);
 export function statusOf(s, now) {
   if (s.stoppedAt && s.stoppedAt < endOf(s, s.stoppedAt)) return 'stopped';
   if (s.pausedAt && s.pausedAt < plannedEnd(s)) return 'paused';
-  return now >= plannedEnd(s) ? 'done' : 'running';
+  return now < plannedEnd(s) ? 'running' : s.ask && !s.counted ? 'waiting' : 'done';
 }
 export const activeSession = (sessions, now) =>
   sessions.filter(s => ['running', 'paused'].includes(statusOf(s, now))).sort((a, b) => a.start - b.start)[0] || null;

@@ -34,6 +34,8 @@ Then:
 
 - Sessions start at 15 minutes, or any length from 5 to 180 that you set above the Start button. Every three finished in a row add 5, up to 120.
 - Stopping early sets the count of three back to zero. The length stays. Stopped sessions add no focus time.
+- A session counts by itself only if Keeper is on screen when it ends. Otherwise Keeper asks whether you finished.
+- To remove a wrong session, click its day in Study history.
 - Pausing holds your time and keeps the count. Only stopping early resets it.
 - A day runs from 4am to 4am, so a promise written after midnight still counts as tonight's.
 - Late-start mode is on when your first session, or opening the page before one, comes more than 30 minutes after your day starts.

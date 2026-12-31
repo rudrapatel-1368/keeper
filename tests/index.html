@@ -33,6 +33,9 @@ t('a long one you set never shrinks', G(seq(4), 150, at(8))[0], 150);
 t('running session does not count yet', c.ladder([S(at(10))], at(10, 14)).count, 0);
 t('counts when time is up', c.ladder([S(at(10))], at(10, 15)).count, 1);
 t('stop recorded after the end is ignored', c.statusOf(S(at(10), 15, { stoppedAt: at(10, 16) }), at(11)), 'done');
+const ask = S(at(10), 15, { ask: true });
+t('unseen session waits and adds nothing', [c.statusOf(ask, at(10, 14)), c.statusOf(ask, at(11)), c.minutesByDay([ask], at(11)).size, L([ask])], ['running', 'waiting', 0, [15, 0]]);
+t('confirmed session counts', [c.statusOf({ ...ask, counted: true }, at(11)), L([{ ...ask, counted: true }])], ['done', [15, 1]]);
 t('active session', c.activeSession([S(at(8)), S(at(10))], at(10, 5)).start, at(10));
 
 const pz = S(at(10), 15, { pausedAt: at(10, 5) });

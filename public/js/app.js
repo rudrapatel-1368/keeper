@@ -28,7 +28,7 @@ const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
 const scene = createScene($('scene'), $('clock'), document.querySelector('.watch'));
 const PAGES = ['focus', 'today', 'goals', 'drifts', 'friends', 'profile'];
 const voyage = createVoyage($('sea'), $('seaTags'));
-const ui = { page: 'focus', todoDay: 0, editGoal: null, planDay: 0, range: 13, confirmStop: false, fullDay: null, heatPick: null, hourPick: null };
+const ui = { page: 'focus', todoDay: 0, editGoal: null, dropId: null, planDay: 0, range: 13, confirmStop: false, fullDay: null, heatPick: null, hourPick: null };
 const ladder = (sessions, now) => c.ladder(sessions, now, store.get('length'));
 const settings = () => ({ ...c.DEFAULTS, ...store.get('settings') });
 const friends = createFriends({ h, button, say, settings, onPage: () => ui.page === 'friends' && !document.hidden, seg });
@@ -67,7 +67,7 @@ function start(plan) {
   const now = Date.now(), sessions = store.all('session');
   if (c.activeSession(sessions, now)) return;
   try { audio ||= new AudioContext(); audio.resume(); } catch { /* sound is optional */ }
-  store.put('session', store.newId(), { start: now, minutes: ladder(sessions, now).minutes, title: plan?.title || '', planId: plan?.id || null, stoppedAt: null });
+  store.put('session', store.newId(), { start: now, minutes: ladder(sessions, now).minutes, title: plan?.title || '', planId: plan?.id || null, stoppedAt: null, ask: true });
   said = null;
   location.hash = 'focus';
 }
@@ -113,19 +113,23 @@ $('mins').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blu
 
 // ---- timer: runs from timestamps, so a sleeping tab or a reload never loses time
 function tick() {
-  const now = Date.now(), active = c.activeSession(store.all('session'), now);
-  if (wasActive !== undefined && wasActive !== (active?.id || null)) {
-    const ended = wasActive && store.get(wasActive);
+  const now = Date.now(), active = c.activeSession(store.all('session'), now), was = wasActive;
+  wasActive = active?.id || null; // set first: saving below runs tick again
+  if (was !== undefined && was !== (active?.id || null)) {
+    let ended = was && store.get(was);
+    // On screen as it ran out, so it counts. Otherwise render() asks.
+    if (ended && c.statusOf(ended, now) === 'waiting') {
+      if (!document.hidden && now - c.endOf(ended, now) < 5000) { store.put('session', ended.id, { counted: true }); ended = store.get(ended.id); }
+      else chime();
+    }
     if (ended && c.statusOf(ended, now) === 'done') {
       ui.confirmStop = false;
       chime();
       const l = ladder(store.all('session'), now);
       say(l.minutes > ended.minutes ? `Finished. Your sessions are now ${l.minutes} minutes.` : `Finished. ${ended.minutes} minutes counted.`);
     }
-    wasActive = active?.id || null;
     render();
   }
-  wasActive = active?.id || null;
   const text = c.fmtClock(active ? c.endOf(active, now) - now : ladder(store.all('session'), now).minutes * c.MIN);
   if ($('clock').dataset.v !== text) {
     $('clock').dataset.v = text;
@@ -158,11 +162,20 @@ function render() {
   scene({ mode, minutes: active?.minutes || l.minutes, count: l.top ? 3 : l.count, drifts: drifts.filter(d => c.dayKey(d.at) === today).length });
   $('now').textContent = active ? (active.title || 'Focus session') + (active.pausedAt ? ', paused' : `, until ${time(c.endOf(active, now))}`) : 'Your next session';
   $('rung').textContent = l.top ? `Sessions stop growing at ${c.LADDER.max} minutes.` : `Finish ${l.left} more in a row for ${l.minutes + c.LADDER.step} minutes.`;
-  $('length').hidden = !!active;
+  const waiting = active ? null : sessions.filter(s => c.statusOf(s, now) === 'waiting').sort((a, b) => a.start - b.start)[0];
+  $('length').hidden = !!active || !!waiting;
+  if (waiting) {
+    const end = c.endOf(waiting, now), day = c.dayKey(waiting.start);
+    $('now').textContent = `Did you finish your ${c.fmtMin(waiting.minutes)} session?`;
+    $('rung').textContent = `It ended ${day === today ? '' : `on ${longDate(day)} `}at ${time(end)}, when Keeper wasn’t on screen. It only counts if you say so.`;
+  }
   if (document.activeElement !== $('mins')) $('mins').value = l.minutes;
   $('less').disabled = l.minutes <= c.LENGTH.min;
   $('more').disabled = l.minutes >= c.LENGTH.max;
-  $('mainControls').replaceChildren(...(!active
+  $('mainControls').replaceChildren(...(waiting
+    ? [button('count', 'Yes, count it', () => { store.put('session', waiting.id, { counted: true }); say(`${c.fmtMin(waiting.minutes)} counted.`); }, { class: 'primary' }),
+      button('uncount', 'No, remove it', () => { store.remove(waiting.id); say('Removed. Nothing was counted.'); })]
+    : !active
     ? [button('start', `Start ${l.minutes} minutes`, () => start(), { class: 'primary' }), button('drift', 'I drifted', drift)]
     : ui.confirmStop
       ? [button('drift', 'Keep going', () => { ui.confirmStop = false; render(); }, { class: 'primary' }), button('stop', 'Stop, count returns to 0', stop)]
@@ -227,6 +240,7 @@ function render() {
   $('voyage').setAttribute('aria-label', `Boats sailing to the lighthouse. Today ${Math.floor(trips.day * 100)}%, this week ${Math.floor(trips.week * 100)}%, this month ${Math.floor(trips.month * 100)}% of the way.`);
 
   renderHeat(byDay, today, set);
+  renderDay(sessions, now);
   renderDrifts(drifts, now);
 
   friends.render();
@@ -288,7 +302,17 @@ function renderHeat(byDay, today, set) {
   box.dataset.sum = sum ? `${c.fmtMin(sum)} of focus over ${plural(days, 'day')}.` : `No study in the past ${ui.range === 53 ? 'year' : '3 months'} yet. Start a session to light up today.`;
   heatText(ui.heatPick && box.querySelector(`[data-d="${ui.heatPick}"]`));
   $('legend').replaceChildren(h('span', {}, 'Less'), ...[0, 1, 2, 3, 4].map(n => h('i', { class: 'l' + n })), h('span', {}, 'More'));
-  $('steps').textContent = `Squares step up at 25%, 50% and 100% of your ${c.fmtMin(set.day)} daily target.`;
+  $('steps').textContent = `Click a day to see its sessions or remove one. Squares step up at 25%, 50% and 100% of your ${c.fmtMin(set.day)} daily target.`;
+}
+// The picked day's finished sessions, so a wrong one can be taken out.
+function renderDay(sessions, now) {
+  const list = ui.heatPick ? sessions.filter(s => c.dayKey(s.start) === ui.heatPick && c.statusOf(s, now) === 'done').sort((a, b) => a.start - b.start) : [];
+  $('daySessions').hidden = !list.length;
+  $('daySessions').replaceChildren(...list.map(s => h('li', {},
+    h('span', { class: 't' }, `${c.fmtMin(s.minutes)}${s.title ? `, ${s.title}` : ''}`, h('small', {}, `${time(s.start)} to ${time(c.endOf(s, now))}`)),
+    ...(ui.dropId === s.id
+      ? [button('drop' + s.id, 'Yes, remove', () => { ui.dropId = null; store.remove(s.id); }), button('keep' + s.id, 'Keep', () => { ui.dropId = null; render(); }, { class: 'quiet' })]
+      : [button('drop' + s.id, 'Remove', () => { ui.dropId = s.id; render(); }, { class: 'quiet', 'aria-label': `Remove the ${c.fmtMin(s.minutes)} session from ${time(s.start)}` })]))));
 }
 function heatText(el) { $('heatRead').textContent = el ? `${longDate(el.dataset.d)}: ${+el.dataset.m ? c.fmtMin(+el.dataset.m) : 'no finished sessions'}` : $('heat').dataset.sum; }
 $('heat').addEventListener('pointerover', e => heatText(e.target.closest('.d')));

@@ -60,7 +60,7 @@ h1 { font: 400 2.2rem/1 'Jersey 10', monospace; }
 .clock span { width: .41em; text-align: center; }
 .clock .colon { width: .24em; }
 .now { font-size: 1.2rem; margin-top: 1.1rem; max-width: 34ch; overflow-wrap: anywhere; }
-.rung { color: var(--muted); }
+.rung { color: var(--muted); max-width: 44ch; }
 .controls { position: absolute; left: 44%; right: var(--gutter); bottom: 5%; }
 .controls button { min-height: 54px; font-size: 1.125rem; padding-inline: 1.5rem; }
 .controls button:not(.primary) { background: #0a1a2bd9; }
@@ -127,6 +127,8 @@ main { padding: 3rem var(--gutter) 5rem; }
 .heat .d { width: var(--c); height: var(--c); border-radius: 18%; background: var(--raise); }
 .l1 { background: var(--h1) !important; } .l2 { background: var(--h2) !important; } .l3 { background: var(--h3) !important; } .l4 { background: var(--h4) !important; }
 .heat .d:hover, .heat .d.on { outline: 2px solid var(--foam); }
+#daySessions { max-width: 40rem; }
+#daySessions small { display: block; font-size: .9375rem; color: var(--muted); }
 .legend { display: flex; align-items: center; gap: 6px; margin: .7rem 0 .3rem; }
 .legend i { width: 16px; height: 16px; border-radius: 18%; background: var(--raise); }
 .bars { display: grid; grid-template-columns: repeat(24, 1fr); gap: 2px; height: 150px; border-bottom: 1px solid var(--edge); }
