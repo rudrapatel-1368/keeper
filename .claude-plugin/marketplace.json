@@ -1,8 +1,0 @@
-{
-  "name": "keeper",
-  "owner": { "name": "Keeper" },
-  "description": "The plugin for Keeper, a daily focus tracker with a lighthouse.",
-  "plugins": [
-    { "name": "keeper", "source": "./plugin", "description": "Focus sessions, plans, to-dos, goals and weekly reviews from your Keeper account." }
-  ]
-}
