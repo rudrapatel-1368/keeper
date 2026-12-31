@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Connect an app · Keeper</title>
+<meta name="theme-color" content="#101f38">
+<link rel="icon" href="icons/192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:ital,wght@0,400;0,600;0,700;1,400&family=Jersey+10&display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="bar plain">
+  <h1>Keeper</h1>
+</header>
+
+<main class="consent">
+  <div role="status">
+    <h2 id="noteTitle" hidden></h2>
+    <p id="noteText">Loading…</p>
+  </div>
+  <div class="row" id="noteRow" hidden><button type="button" id="retry">Try again</button></div>
+
+  <form id="signForm" hidden>
+    <h2>Welcome back</h2>
+    <p class="muted">Sign in to answer an app that wants to use your Keeper account.</p>
+    <label><span>Email</span><input type="email" name="email" required autocomplete="email"></label>
+    <div class="field">
+      <label for="password"><span>Password</span></label>
+      <div class="secret"><input type="password" id="password" name="password" required minlength="6" autocomplete="current-password" autocapitalize="off" spellcheck="false"><button type="button" class="quiet" id="showPass" aria-controls="password" aria-label="Show password">Show</button></div>
+    </div>
+    <p class="error" id="signError" role="alert"></p>
+    <div class="row"><button type="submit" class="primary" id="signGo">Sign in</button></div>
+    <p class="muted">No account? <a class="link" href="./" target="_blank" rel="noopener">Create one on the Keeper site first (opens a new tab)</a></p>
+  </form>
+
+  <section id="ask" aria-labelledby="askTitle" hidden>
+    <h2 id="askTitle">Connect <bdi id="appName"></bdi> to Keeper?</h2>
+    <p class="muted">The app chose that name itself. You’re signed in as <strong id="email"></strong></p>
+    <p class="returns">It returns to <strong id="returns"></strong></p>
+    <div id="terms">
+      <h3>It will be able to read</h3>
+      <ul>
+        <li>Your focus history, to-dos, plans and goals</li>
+        <li>Your settings and profile</li>
+        <li>Your friends’ names and focus totals</li>
+      </ul>
+      <h3>It will be able to change</h3>
+      <ul>
+        <li>Sessions: start, stop and remove them</li>
+        <li>To-dos, plans, goals, settings and profile</li>
+        <li>Friends: add and remove them, join or leave</li>
+      </ul>
+      <p>It can’t see your password.</p>
+    </div>
+    <p class="error" id="unknown" role="alert"></p>
+    <div class="choice"><button type="button" id="allow" hidden>Allow</button><button type="button" id="deny">Deny</button></div>
+    <p class="muted" id="working" role="status"></p>
+    <p class="muted" id="undo">You can undo this on your Keeper Profile page.</p>
+  </section>
+  <noscript><p>Turn on JavaScript to answer this request.</p></noscript>
+</main>
+<script type="module" src="js/connect.js"></script>
+</body>
+</html>

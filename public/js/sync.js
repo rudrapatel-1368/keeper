@@ -4,7 +4,7 @@ import * as store from './store.js';
 
 const URL_ = SUPABASE_URL.replace(/\/+$/, '');
 export const configured = !!(URL_ && SUPABASE_KEY);
-const AUTH = 'lh:auth', OWNER = 'lh:owner', CURSOR = 'lh:cursor';
+const AUTH = 'lh:auth', OWNER = 'lh:owner', CURSOR = 'lh:cursor', ZONE = 'lh:zone';
 const OVERLAP = 50, PAGE = 500; // re-read a few recent rows in case two devices saved at the same moment
 
 const auth = () => { try { return JSON.parse(localStorage.getItem(AUTH)); } catch { return null; } };
@@ -60,6 +60,7 @@ export async function signIn(email, password, create, username) {
     store.wipe();
   }
   if (owner !== s.user.id) localStorage.removeItem(CURSOR);
+  if (owner && owner !== s.user.id) localStorage.removeItem(ZONE);
   localStorage.setItem(OWNER, s.user.id);
   keep(s);
   await sync();
@@ -108,6 +109,30 @@ export async function sync() {
 }
 export const rpc = async (name, args = {}) => call('/rest/v1/rpc/' + name, { method: 'POST', token: await token(), body: JSON.stringify(args) });
 export function soon(ms = 600) { clearTimeout(timer); timer = setTimeout(sync, ms); }
+
+// ---- connected apps, such as Claude
+async function asPerson(path, opts) {
+  const t = await token();
+  if (!t) throw Object.assign(new Error('Signed out.'), { status: 401 });
+  return call(path, { ...opts, token: t });
+}
+const request = id => '/auth/v1/oauth/authorizations/' + encodeURIComponent(id);
+export const authorization = id => asPerson(request(id));
+export const decide = (id, action) => asPerson(request(id) + '/consent', { method: 'POST', body: JSON.stringify({ action }) });
+export const grants = () => asPerson('/auth/v1/user/oauth/grants');
+export const disconnect = client => asPerson('/auth/v1/user/oauth/grants?client_id=' + encodeURIComponent(client), { method: 'DELETE' });
+
+// Connected apps need the time zone to know which day it is. Only written straight after a sync, so a new device
+// never overwrites settings it hasn't seen yet. Each browser remembers what it saved, so two don't take turns.
+onState(() => {
+  if (getState() !== 'synced') return;
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone, uid = auth().uid, saved = store.get('settings')?.zone;
+  let last = null;
+  try { last = JSON.parse(localStorage.getItem(ZONE)); } catch { /* not saved yet */ }
+  if (!zone || (saved && (saved === zone || (last?.uid === uid && last.zone === zone)))) return;
+  store.put('settings', 'settings', { zone });
+  localStorage.setItem(ZONE, JSON.stringify({ uid, zone }));
+});
 
 store.onChange(local => { if (local) soon(); });
 addEventListener('online', () => soon(0));
