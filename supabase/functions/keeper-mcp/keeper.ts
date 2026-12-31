@@ -67,6 +67,7 @@ export class Keeper {
     const r = this.rows.get(id);
     return r?.kind === kind && (VALID[kind]?.(r.data) ?? true) ? { ...r.data, id } as T : null;
   }
+  savedOrder(id: string) { return this.rows.get(id)?.rev ?? Infinity; } // lower was saved first
   get sessions() { return this.all<Session>('session'); }
   get goals() { return this.all<Goal>('goal').sort((a, b) => a.made - b.made); }
   get plans() { return this.all<Plan>('plan'); }

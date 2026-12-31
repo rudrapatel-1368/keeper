@@ -119,4 +119,4 @@ What we checked: Supabase compares return addresses exactly, port included. Clau
 - **A connected app's token also works on Supabase's own data address,** not only through the tools. Row level security limits it to that person's current records and the Friends functions, which is what they allowed. After a disconnect, that direct use can last until the token expires, up to an hour.
 - **Supabase's OAuth server is in beta.**
 - **The token hook runs on every sign-in,** the site's included. It passes the site's tokens through untouched, but turning it on before `plugin.sql` has run would stop everyone signing in.
-- **Two devices starting a session in the same second** can both succeed. `start_session` looks again after writing and withdraws its own if another came first.
+- **Starting two sessions at the same moment.** `start_session` looks again after writing and gives way if another session began or was saved first. Two calls can't both stay, but in rare cases both give way and the person has to start again. An open Keeper page that hasn't synced yet can still start a second one, as two devices always could.
