@@ -114,6 +114,28 @@ Supabase Auth is the OAuth 2.1 server. Apps register themselves, and PKCE is req
 
 What we checked: Supabase compares return addresses exactly, port included. Claude Code still works, because it registers the port it will use and keeps using it. Tested with real Claude Code: first sign-in, signing in again, and after access was withdrawn.
 
+## Running the tests
+
+They use a throwaway Supabase on your own computer with made-up accounts, never the live project. You need Docker, Node.js 22 or newer, the Supabase CLI and, for `site.test.mjs`, Playwright with Chromium.
+
+In one terminal, start everything and leave it running:
+
+```bash
+node tests/plugin/stack.mjs up
+```
+
+In another:
+
+```bash
+node tools/build-core.mjs --check
+```
+
+```bash
+node --test tests/plugin/*.test.mjs
+```
+
+After changing the tools or `public/`, run `node tests/plugin/stack.mjs copy` before testing again. `node tests/plugin/stack.mjs down` deletes it all.
+
 ## Known risks
 
 - **A connected app's token also works on Supabase's own data address,** not only through the tools. Row level security limits it to that person's current records and the Friends functions, which is what they allowed. After a disconnect, that direct use can last until the token expires, up to an hour.
