@@ -129,8 +129,9 @@ onState(() => {
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone, uid = auth().uid, saved = store.get('settings')?.zone;
   let last = null;
   try { last = JSON.parse(localStorage.getItem(ZONE)); } catch { /* not saved yet */ }
-  if (!zone || (saved && (saved === zone || (last?.uid === uid && last.zone === zone)))) return;
-  store.put('settings', 'settings', { zone });
+  if (!zone || (saved && saved !== zone && last?.uid === uid && last.zone === zone)) return;
+  if (saved !== zone) store.put('settings', 'settings', { zone });
+  // Also remembered when another device saved it first, or coming home from a trip would look like no change.
   localStorage.setItem(ZONE, JSON.stringify({ uid, zone }));
 });
 

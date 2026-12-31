@@ -272,7 +272,12 @@ function render() {
 const goalsFor = (period, key) => store.all('goal').filter(g => g.period === period && g.key === key).sort((a, b) => a.made - b.made);
 function editRow(g) {
   const input = h('input', { value: g.text, maxlength: 140, 'aria-label': 'Edit item', required: true });
-  const close = text => { input.blur(); ui.editGoal = null; if (text) store.put('goal', g.id, { text }); else render(); };
+  const close = text => {
+    input.blur(); ui.editGoal = null;
+    if (text && store.get(g.id)) return store.put('goal', g.id, { text });
+    if (text) say('That item was removed somewhere else, so it wasn’t saved.');
+    render();
+  };
   input.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
   return h('li', {}, h('form', { class: 'editing', onsubmit: e => { e.preventDefault(); if (input.value.trim()) close(input.value.trim()); } },
     input, h('button', { type: 'submit' }, 'Save'), button('c' + g.id, 'Cancel', () => close(), { class: 'quiet' })));

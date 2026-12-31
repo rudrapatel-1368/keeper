@@ -81,7 +81,9 @@ export const timer: Tool[] = [
       if (created) {
         // Another call or device may have started one too. Ours gives way if the other began or was saved first.
         // Checking both means two can't each miss the other. In a rare mix both give way, and the person starts again.
-        await k.load();
+        try { await k.load(); } catch {
+          throw new ToolError('start_unsure', 'The session was saved, but Keeper couldn’t check that it’s the only one. Use get_status to see what is running before starting again.');
+        }
         const other = k.sessions.find(s => s.id !== item.id && ['running', 'paused'].includes(k.c.statusOf(s, k.now)) && (s.start < item.start || k.savedOrder(s.id) < k.savedOrder(item.id)));
         if (other) {
           await k.remove('session', item.id);

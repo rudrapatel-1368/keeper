@@ -40,8 +40,8 @@ async function until(check, what, ms = 8000) {
   }
 }
 // A browser context that can only reach this computer. `seen` collects what the page did.
-async function open(t, { width = 1280, sw = 'block', zone } = {}) {
-  const context = await browser.newContext({ viewport: { width, height: 800 }, serviceWorkers: sw, ...(zone && { timezoneId: zone }) });
+async function open(t, { width = 1280, sw = 'block', zone, state } = {}) {
+  const context = await browser.newContext({ viewport: { width, height: 800 }, serviceWorkers: sw, ...(zone && { timezoneId: zone }), ...(state && { storageState: state }) });
   const seen = { errors: [], away: [], blocked: [] };
   contexts.add(context);
   context.on('request', r => { if (/supabase\.(co|in)\b/.test(new URL(r.url()).hostname)) live.push(r.url()); });
@@ -479,6 +479,33 @@ describe('site and consent page', { concurrency: 8 }, () => {
     assert.equal(now.data.day, 90);
     assert.equal(now.updated_at, settled.updated_at, 'the zone was written again');
     assert.equal((await records(user, '&kind=eq.settings')).length, 1);
+  });
+
+  test('home from a trip, the zone changes back even if another device saved the trip’s zone first', async t => {
+    const user = await ready('Trip', null), LONDON = 'Europe/London', TOKYO = 'Asia/Tokyo';
+    const saved = async zone => { await until(async () => (await record(user, 'settings'))?.data.zone === zone, zone); await sleep(500); };
+    const moved = async (from, zone) => { const to = await open(t, { zone, state: await from.context.storageState() }); await to.page.goto(SITE); await sync(to.page); return to; };
+    let laptop = await open(t, { zone: LONDON }), phone = await open(t, { zone: LONDON });
+    await signIn(laptop.page, user); await saved(LONDON);
+    await signIn(phone.page, user); await sync(phone.page); await sleep(500);
+    phone = await moved(phone, TOKYO); await saved(TOKYO);
+    laptop = await moved(laptop, TOKYO); await sleep(1500);
+    laptop = await moved(laptop, LONDON); await saved(LONDON);
+  });
+
+  test('saving an edit to a to-do Claude just removed doesn’t bring back half of it', async t => {
+    const user = await ready('Edit'), { page } = await open(t);
+    const { goal } = await tool(user, 'add_goal', { text: 'Draft', period: 'day' });
+    await signIn(page, user);
+    await page.goto(SITE + '/#today');
+    await sync(page);
+    await page.getByRole('button', { name: /edit.*draft/i }).first().click();
+    await page.fill('form.editing input', 'Final');
+    await tool(user, 'remove_goal', { goal_id: goal.id });
+    await page.evaluate(id => import('/js/sync.js').then(async m => { const s = await import('/js/store.js'); for (let i = 0; i < 20 && s.get(id); i++) { await m.sync(); await new Promise(r => setTimeout(r, 100)); } }), goal.id);
+    if (await page.locator('form.editing input').count()) await page.press('form.editing input', 'Enter');
+    await sleep(1200);
+    assert.deepEqual([(await record(user, goal.id)).deleted, (await record(user, goal.id)).data], [true, {}]);
   });
 
   // ---- service worker
