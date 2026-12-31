@@ -48,7 +48,7 @@ Every tool that needs to know the day also accepts `time_zone`. `status` means t
 | Tool | Input | Result | Labels |
 |---|---|---|---|
 | `get_status` | | session, waiting sessions, next length, totals, streak | read |
-| `get_history` | `from?`, `to?` (days, default the last 14, at most 366), `include_sessions?` (default true) | focused minutes per day with any, the total, sessions (newest 200, with `more_sessions`) | read |
+| `get_history` | `from?`, `to?` (days, default the last 14, at most 366), `include_sessions?` (default true) | focused minutes per day with any, the total, sessions (newest 100, with `more_sessions`) | read |
 | `get_settings` | | day start and end, targets in minutes, time zone and whether it's saved | read |
 | `get_profile` | | name, icon, icons to choose from, total focus, sessions finished, streaks, session length, whether they joined Friends | read |
 | `list_goals` | `period?`, `date?` (default today) | to-dos for that day and the next, that week's and month's goals, and unfinished to-dos from the day before | read |
