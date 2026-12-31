@@ -21,7 +21,6 @@ Rule tests: http://localhost:5174/tests/. The page lists each check and ends wit
 - Tracking rules go in `public/js/core.js`. Keep page and storage code out of it, and add a check to `tests/index.html` for each rule you change.
 - Read and write records through `store.js` (`all`, `get`, `put`, `remove`). Don't touch `localStorage` records directly, or the change won't sync.
 - Requests to Supabase go through `sync.js`.
-- The Claude tools are in `supabase/functions/keeper-mcp/`. Read [docs/plugin.md](docs/plugin.md) first. Packages are allowed there and in `tests/plugin/`, but not in `public/`.
 - Colours are CSS variables at the top of `styles.css`. The canvas scenes use the palette `C` in `scene.js`.
 
 ## Conventions
@@ -42,11 +41,10 @@ Rule tests: http://localhost:5174/tests/. The page lists each check and ends wit
 
 ## Before you finish
 
-1. If you changed `core.js`, open the tests and check that they all pass. Then run `node tools/build-core.mjs`, so Claude's tools follow the same rules.
+1. If you changed `core.js`, open the tests and check that they all pass.
 2. Try the change in a browser at laptop width and at about 375px wide, and check the console for errors.
 3. If you changed anything in `public/`, raise the number in `CACHE` in `public/sw.js`. If you added, renamed or removed a file the site loads, update `FILES` there too. One wrong path stops the new version installing.
 4. If you changed a file in `supabase/`, say so clearly. Pushing doesn't run it: someone has to run it in Supabase's SQL Editor, so it must be safe to run on the existing data.
-5. If you changed the Claude tools, `plugin/`, `core.js`, `sync.js` or `connect.html`, run the plugin tests as described in `docs/plugin.md`.
-6. Update `README.md` or `project.md` if they no longer match.
+5. Update `README.md` or `project.md` if they no longer match.
 
 Every push to `main` goes live. Don't commit or push unless you're asked to.
