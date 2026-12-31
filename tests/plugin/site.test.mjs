@@ -10,7 +10,7 @@ import { extname, join, normalize } from 'node:path';
 import { after, before, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import * as core from '../../public/js/core.js';
-import { SITE, authorize, call, claimsOf, exchange, finished, newUser, put, ready, record, records, register, rpc, sql, MIN } from './lib.mjs';
+import { SITE, authorize, call, claimsOf, exchange, finished, http, newUser, put, ready, record, records, register, rpc, sql, MIN } from './lib.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const repo = fileURLToPath(new URL('../../', import.meta.url));
@@ -506,6 +506,21 @@ describe('site and consent page', { concurrency: 8 }, () => {
     if (await page.locator('form.editing input').count()) await page.press('form.editing input', 'Enter');
     await sleep(1200);
     assert.deepEqual([(await record(user, goal.id)).deleted, (await record(user, goal.id)).data], [true, {}]);
+  });
+
+  test('an app with no name can still be answered, listed and disconnected', async t => {
+    const user = await newUser('Nameless'), { page, seen } = await open(t);
+    const made = await http('/auth/v1/oauth/clients/register', { body: { redirect_uris: [CALLBACK], token_endpoint_auth_method: 'none' } });
+    const a = await authorize({ clientId: made.json.client_id });
+    await signIn(page, user);
+    await page.goto(a.page);
+    await consentReady(page);
+    assert.equal(await text(page, '#appName'), 'An app with no name');
+    await page.click('#allow');
+    await page.waitForURL(/claude\.ai/);
+    await page.goto(SITE + '/#profile');
+    await page.getByRole('button', { name: 'Disconnect An app with no name' }).waitFor();
+    assert.deepEqual(seen.errors, []);
   });
 
   // ---- service worker

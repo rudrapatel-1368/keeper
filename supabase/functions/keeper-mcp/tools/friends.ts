@@ -185,7 +185,7 @@ export const friends: Tool[] = [
         try { still = (await board(k)).some(r => r.state === 'me'); } catch { /* unknown, so stay on the private side */
           throw new ToolError('leave_unsure', 'Keeper couldn’t confirm that this person left Friends. Call leave_friends again to make sure.');
         }
-        if (!still) return { left: true };
+        if (!still) return { left: removed || onServer };
         const { id: _, ...data } = record ?? { id: '' };
         if (removed) await k.change('profile', FIXED.friends, now => now ? null : data, true);
         throw e;

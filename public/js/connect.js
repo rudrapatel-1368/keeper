@@ -69,7 +69,7 @@ async function load() {
   }
   back = known(d.redirect_uri);
   const u = parse(d.redirect_uri), local = back && LOCAL.includes(back.hostname);
-  $('appName').textContent = [...d.client.name].slice(0, 60).join(''); // a long one would push the buttons off the screen
+  $('appName').textContent = [...(d.client.name || 'An app with no name')].slice(0, 60).join(''); // a long one would push the buttons off the screen
   $('email').textContent = d.user.email;
   $('returns').textContent = local ? `an app on this computer (${back.origin}${back.pathname})` : back ? back.host : u?.host || d.redirect_uri;
   $('unknown').textContent = back ? '' : 'Keeper doesn’t know this app, so it can’t be allowed. Only Claude and apps on this computer can.';
